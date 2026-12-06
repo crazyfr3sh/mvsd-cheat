@@ -1,2806 +1,2589 @@
-    --[[
-	WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
-]]
-if getgenv().TFjhJhggCUo then
-    print("you have already executed this script!")
-    return
-end
-getgenv().TFjhJhggCUo = true
-
-local wind = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
-local window = wind:CreateWindow({
-    Title = "SelikHub",
-    Icon = "rbxassetid://139687752061139",
-    Author = "by wirchr",
-    Folder = "SelikHubMvsdScript",
-    Size = UDim2.fromOffset(650, 430),
-    MinSize = Vector2.new(450, 250),
-    MaxSize = Vector2.new(850, 560),
-    Transparent = true,
-    Theme = "Dark",
-    Resizable = true,
-    SideBarWidth = 200,
-    BackgroundImageTransparency = 0.42,
-    HideSearchBar = true,
-    ScrollBarEnabled = false,
-    User = {
-        Enabled = true,
-        Anonymous = true,
-        Callback = function()
-        end,
-    },
-})
-window:EditOpenButton({
-    Title = "SelikHub",
-    Icon = "rbxassetid://139687752061139",
-    CornerRadius = UDim.new(0, 16),
-    StrokeThickness = 2,
-    Color = ColorSequence.new(
-        Color3.fromHex("0A1128"), -- dark blue
-        Color3.fromHex("4B0082")  -- deep purple
-    ),
-    OnlyMobile = false,
-    Enabled = true,
-    Draggable = true,
-})
-window:Tag({
-        Title = "Verified",
-    Icon = "shield-check",
-    Color = Color3.fromHex("#30aaff"),
-    Radius = 5,
-})
-local Welcome = window:Tab({
-    Title = "",
-    Icon = "",
-    Locked = false,
-})
-Welcome:Paragraph({
-    Title = "Welcome to SelikHub",
-    Desc =
-    "We hope you find this script useful, if you find any issues please report them below to my discord by making a ticket, thank you for using us!",
-    Color = Color3.fromHex("#1756B8"),
-    Thumbnail = "rbxassetid://139687752061139",
-    ThumbnailSize = 150,
-    Buttons = {
-        {
-            Icon = "square-arrow-out-up-right",
-            Title = "Copy Our Discord",
-            Callback = function()
-            end,
-        }
-    }
-})
-local lockedParagraph = Welcome:Paragraph({
-    Title = "Unsupported Executor",
-    Desc =
-    "You are currently using an unsupported executor (Solara/Xeno). Certain features have been restricted by our automated system to ensure stability. To unlock full functionality and access all available tools, please switch to a recommended executor (Velocity/Madium)!",
-    Color = "Red",
-    Locked = false
-})
-Welcome:Paragraph({
-    Title = "Changelogs and Patches",
-    Desc = "You may view our latest changelogs and patches right in our discord server!",
-    Color = "Green",
-    Locked = false
-})
-Welcome:Select()
+local REQUIRED_KEY = "AZIRYX-VIP-2026" -- Меняй ключ здесь
+local USER_KEY = tostring(getgenv().AziryxKey or REQUIRED_KEY)
 
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-local Collection = game:GetService("CollectionService")
+local LocalPlayer = Players.LocalPlayer
+
+local function loaderNotify(title, text)
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = title,
+			Text = text,
+			Duration = 4,
+		})
+	end)
+end
+
+if USER_KEY ~= REQUIRED_KEY then
+	loaderNotify("Aziryx Loader", "Invalid key! Set getgenv().AziryxKey = '" .. REQUIRED_KEY .. "'")
+	return
+end
+
+loaderNotify("Aziryx Loader", "Key accepted. Loading...")
+
+local SOURCE = "https://raw.githubusercontent.com/Mold53/OasisUI/main/dist/OasisUI.lua"
+local OasisUI = getgenv().OasisUI_Dev or loadstring(game:HttpGet(SOURCE))()
+
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
-local Camera = Workspace.CurrentCamera
-local Player = Players.LocalPlayer
+local Lighting = game:GetService("Lighting")
+local HttpService = game:GetService("HttpService")
 
-getgenv().match = false -- whether player is in match or not
-local canShoot = true
-local matchEnemies = {}
+local running = true
 
-task.spawn(function() -- match status tracking
-    while true do
-        if Player then
-            if Player:GetAttribute("Match") then
-                getgenv().match = true
-            else
-                getgenv().match = false
-            end
-        end
-        task.wait(0.1)
-    end
-end)
-task.spawn(function() -- match players tracking
-    while task.wait(0.1) do
-        local currentMatch = Player:GetAttribute("Match")
-        local tempTable = {}
-        if currentMatch then
-            for _, v in ipairs(Players:GetPlayers()) do
-                if v ~= Player and v:GetAttribute("Match") == currentMatch then
-                    local char = v.Character
-                    if char and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 then
-                        table.insert(tempTable, v)
-                    end
-                end
-            end
-        end
-        matchEnemies = tempTable
-    end
-end)
-task.spawn(function() -- gun cooldown tracking
-    local lastGunTracked = nil
-    local soundConnection = nil
-    while task.wait(0.1) do
-        local character = Player.Character
-        local gun = nil
-        local locations = { Player:FindFirstChild("Backpack") }
-        if character then table.insert(locations, character) end
-        for _, container in ipairs(locations) do
-            if container then
-                for _, tool in ipairs(container:GetChildren()) do
-                    if tool:IsA("Tool") and tool:FindFirstChild("Fire") and tool:FindFirstChild("Reload") then
-                        gun = tool
-                        break
-                    end
-                end
-            end
-            if gun then break end
-        end
-        if gun then
-            if gun ~= lastGunTracked then
-                lastGunTracked = gun
-                if soundConnection then soundConnection:Disconnect() end
-                local fireSound = gun:FindFirstChild("Fire")
-                if fireSound and fireSound:IsA("Sound") then
-                    soundConnection = fireSound.Played:Connect(function()
-                        lastFiredTime = tick()
-                    end)
-                end
-            end
-        else
-            lastGunTracked = nil
-            if soundConnection then
-                soundConnection:Disconnect()
-                soundConnection = nil
-            end
-        end
-    end
+local Window = OasisUI:CreateWindow({
+	Title = "Aziryx visuals",
+	Subtitle = "",
+	Icon = "sparkles",
+	Folder = "OasisUI-Hub",
+	Theme = "Sapphire",
+	ToggleKey = Enum.KeyCode.RightControl,
+	CloseAction = "Hide",
+	User = { Subtitle = LocalPlayer and LocalPlayer.Name or "Player" },
+})
+
+local function notify(title, content, kind)
+	pcall(function()
+		OasisUI:Notify({
+			Title = title,
+			Content = content,
+			Type = kind or "Info",
+			Duration = 4,
+		})
+	end)
+end
+
+local function getUiRoot()
+	local root = nil
+	pcall(function()
+		if typeof(gethui) == "function" then
+			root = gethui()
+		end
+	end)
+	if not root then
+		pcall(function() root = game:GetService("CoreGui") end)
+	end
+	if not root and LocalPlayer then
+		root = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	end
+	return root
+end
+
+local function getCharRoot(char)
+	if not char then return nil, nil end
+	local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or root
+	return root, torso
+end
+
+-- ==================== GLOBAL SYNCED RAINBOW ====================
+local globalRainbowSync = true
+local globalRainbowSpeed = 0.25
+local sharedRainbowHue = 0
+
+local function getSyncedRainbowColor(offset)
+	local h = (sharedRainbowHue + (offset or 0)) % 1
+	return Color3.fromHSV(h, 0.85, 1)
+end
+
+pcall(function()
+	RunService:UnbindFromRenderStep("OasisGlobalRainbowSync")
 end)
 
-local function getGun() -- returns your gun tool
-    local character = Player.Character
-    local locations = { Player:FindFirstChild("Backpack") }
-    if character then table.insert(locations, character) end
-    for _, container in ipairs(locations) do
-        if container then
-            for _, tool in ipairs(container:GetChildren()) do
-                if tool:IsA("Tool") and tool:FindFirstChild("Fire") and tool:FindFirstChild("Reload") then
-                    return tool
-                end
-            end
-        end
-    end
-    return nil
-end
-local function equipGun()
-    local character = Player.Character
-    local backpack = Player:FindFirstChildOfClass("Backpack")
-    if not character or not backpack then
-        return false
-    end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then
-        return false
-    end
-    if getgenv().match then
-        local gun = getGun()
-        if gun then
-            humanoid:EquipTool(gun)
-            return true
-        end
-    end
-    return false
-end
-local function equipKnife()
-    local character = Player.Character
-    local backpack = Player:FindFirstChildOfClass("Backpack")
-    if not character or not backpack then
-        return false
-    end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then
-        return false
-    end
-    if getgenv().match then
-        for _, tool in ipairs(backpack:GetChildren()) do
-            if tool:IsA("Tool") and tool:GetAttribute("EquipAnimation") == "Knife_Equip" then
-                humanoid:EquipTool(tool)
-                return true
-            end
-        end
-    end
-    return false
-end
-local BulletRendererColor = Color3.fromRGB(255, 255, 255)
-local function BulletRenderer(origin, targetPos)
-    local function CreatePseudoPart(cf)
-        local p = Instance.new("Part")
-        p.Size = Vector3.new(0.1, 0.1, 0.1)
-        p.Transparency = 1
-        p.CanCollide = false
-        p.CanQuery = false
-        p.CanTouch = false
-        p.Anchored = true
-        p.CFrame = cf
-        p.Parent = workspace
-        return p
-    end
-    local startPart = CreatePseudoPart(CFrame.lookAt(origin, targetPos) * CFrame.new(0, 0, -1))
-    local endPart = CreatePseudoPart(CFrame.new(targetPos))
-    local beam = Instance.new("Beam")
-    beam.Texture = ""
-    beam.TextureLength = 1
-    beam.TextureMode = Enum.TextureMode.Stretch
-    beam.TextureSpeed = 0
-    beam.Color = ColorSequence.new(BulletRendererColor)
-    beam.LightEmission = 1
-    beam.LightInfluence = 0
-    beam.Brightness = 5
-    beam.Width0 = 0
-    beam.Width1 = 0
-    local att0 = Instance.new("Attachment", startPart)
-    local att1 = Instance.new("Attachment", endPart)
-    beam.Attachment0 = att0
-    beam.Attachment1 = att1
-    beam.Parent = startPart
-    local fadeIn = TweenService:Create(beam, TweenInfo.new(0.05, Enum.EasingStyle.Cubic, Enum.EasingDirection.In), {
-        Width0 = 0.3,
-        Width1 = 0.6
-    })
-    local fadeOut = TweenService:Create(beam, TweenInfo.new(0.1, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
-        Width0 = 0,
-        Width1 = 0
-    })
-    fadeIn:Play()
-    fadeIn.Completed:Connect(function()
-        fadeOut:Play()
-    end)
-    Debris:AddItem(startPart, 0.3)
-    Debris:AddItem(endPart, 0.3)
-end
-local function CharacterRayOrigin(char)
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-    return (hrp.CFrame * CFrame.new(0, 0, hrp.Size.Z / 2)).Position
-end
-local function ShootGun(target) -- target: player instance
-    local myChar = Player.Character
-    if not myChar then return end
-    local origin = CharacterRayOrigin(myChar)
-    if not origin then return end
-    local hitPart = target.Character:FindFirstChild("Head") or target.Character:FindFirstChild("HumanoidRootPart")
-    local tool = getGun()
-    if not tool then return end
-    if hitPart then
-        canShoot = false
-        local targetPos = hitPart.Position
-        local muzzle = tool:FindFirstChild("Muzzle", true)
-        local startPos = muzzle and muzzle.WorldPosition or origin
-        BulletRenderer(startPos, targetPos)
-        ReplicatedStorage.Remotes.ShootGun:FireServer(origin, targetPos, hitPart, targetPos)
-        local sound = tool and tool:FindFirstChild("Fire")
-        if sound and sound:IsA("Sound") then
-            sound:Play()
-        end
-        task.delay(2.5, function()
-            canShoot = true
-        end)
-    end
-end
-local lastNotify = 0
-local function NotSupportedFeature()
-    local currentTime = tick()
-    if currentTime - lastNotify >= 5 then
-        lastNotify = currentTime
-
-        wind:Notify({
-            Title = "Uh Oh! Executor not supported!",
-            Content =
-            "Sorry! Your executor isn't supported to run this feature, we have made sure of that by running simple checks once you loaded this script!",
-            Duration = 3,
-            Icon = "rbxassetid://139687752061139",
-        })
-
-        wind:Notify({
-            Title = "Notice!",
-            Content = "If your on PC/Laptop, try using Velocity (its free!), on Android/Ios please try using Delta!",
-            Duration = 3,
-            Icon = "rbxassetid://139687752061139",
-        })
-    end
-end
-local function FeatureActivated(boolean)
-    if boolean then
-        wind:Notify({
-            Title = "Activated Feature!!",
-            Content =
-            "Enjoying SelikHub? Join our discord server located in the Welcome tab for even better stuff!",
-            Duration = 3,
-            Icon = "rbxassetid://139687752061139",
-        })
-    else
-        wind:Notify({
-            Title = "Disabled Feature!!",
-            Content =
-            "Enjoying SelikHub? Join our discord server located in the Welcome tab for even better stuff!",
-            Duration = 3,
-            Icon = "rbxassetid://139687752061139",
-        })
-    end
-end
-
-local Main = window:Tab({
-    Title = "Main",
-    Icon = "house",
-    Locked = false,
-})
-local ConfigurationSection = Main:Section({
-    Title = "Configuration",
-    Opened = true,
-})
-local autounanchor = false
-ConfigurationSection:Toggle({ -- Auto UnAnchor Character
-    Title = "Auto UnAnchor Character",
-    Desc = "Lets you bypass the 5 second wait before the match starts",
-    Icon = "check",
-    Default = false,
-    Flag = "AutoAunacnchorToggle",
-    Callback = function(Value)
-        autounanchor = Value
-        local function monitorCharacter(character)
-            local rootPart = character:WaitForChild("HumanoidRootPart", 5)
-            local humanoid = character:WaitForChild("Humanoid", 5)
-            if not rootPart or not humanoid then return end
-            local connection
-            connection = RunService.Heartbeat:Connect(function()
-                if not character.Parent or humanoid.Health <= 0 then
-                    connection:Disconnect()
-                    return
-                end
-                if rootPart.Anchored and autounanchor then
-                    rootPart.Anchored = false
-                end
-            end)
-        end
-        if Player.Character then
-            task.spawn(monitorCharacter, Player.Character)
-        end
-        Player.CharacterAdded:Connect(monitorCharacter)
-    end
-})
-ConfigurationSection:Colorpicker({ -- Bullet Tracer Color
-    Title = "Bullet Tracer Color",
-    Desc = "Changes the color of your bullet tracer",
-    Flag = "BulletTracerColorPicker",
-    Default = BulletRendererColor,
-    Locked = false,
-    Callback = function(color)
-        BulletRendererColor = color
-    end
-})
-Main:Space()
-
-getgenv().autoshoot_enabled = false
-getgenv().max_distance = 300
-getgenv().autoshoot_cooldown = 2
-local autoshoot_thread = nil
-Main:Toggle({ -- Enable Autoshoot
-    Title = "Enable Autoshoot",
-    Desc = "This will automatically shoot enemies for you blatantly.",
-    Icon = "check",
-    Default = false,
-    Flag = "EnableAutoShootToggle",
-    Callback = function(Value)
-        getgenv().autoshoot_enabled = Value
-        FeatureActivated(Value)
-        if autoshoot_thread then
-            task.cancel(autoshoot_thread)
-            autoshoot_thread = nil
-        end
-        if getgenv().autoshoot_enabled then
-            local function has_clear_los(fromPos, toPos, myCharacter, targetCharacter)
-                local params = RaycastParams.new()
-                params.FilterDescendantsInstances = { myCharacter, targetCharacter }
-                params.FilterType = Enum.RaycastFilterType.Exclude
-                local result = workspace:Raycast(fromPos, (toPos - fromPos), params)
-                if result then
-                    if not result.Instance:IsDescendantOf(targetCharacter) then
-                        return false
-                    end
-                end
-                return true
-            end
-            autoshoot_thread = task.spawn(function()
-                while getgenv().autoshoot_enabled do
-                    local myChar = Player.Character
-                    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-                    local myHum = myChar and myChar:FindFirstChild("Humanoid")
-                    if getgenv().match and myRoot and myHum and myHum.Health > 0 then
-                        local closestTarget = nil
-                        local closestDistance = getgenv().max_distance or 1000
-                        for _, enemy in ipairs(matchEnemies) do
-                            local char = enemy.Character
-                            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                            local hum = char and char:FindFirstChild("Humanoid")
-                            if enemy ~= Player and hum and hum.Health > 0 and hrp then
-                                local dist = (hrp.Position - myRoot.Position).Magnitude
-                                if dist < closestDistance then
-                                    local onDifferentTeam = (not enemy.Team or enemy.Team ~= Player.Team)
-                                    local isVisibleInFov = (Camera.CFrame.LookVector:Dot((hrp.Position - Camera.CFrame.Position).Unit) >= 0.9)
-                                    if onDifferentTeam and isVisibleInFov then
-                                        closestDistance = dist
-                                        closestTarget = enemy
-                                    end
-                                end
-                            end
-                        end
-                        if closestTarget and canShoot then
-                            local targetChar = closestTarget.Character
-                            local targetHrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
-                            if targetHrp and has_clear_los(myRoot.Position, targetHrp.Position, myChar, targetChar) then
-                                ShootGun(closestTarget)
-                            end
-                        end
-                    end
-                    task.wait(0.03)
-                end
-            end)
-        end
-    end
-})
-Main:Slider({ -- Autoshoot Max Distance
-    Title = "Autoshoot Max Distance",
-    Step = 1,
-    Flag = "AutoshootMaxDistanceSlider",
-    Value = {
-        Min = 0,
-        Max = 1000,
-        Default = 300,
-    },
-    Callback = function(value)
-        getgenv().max_distance = value
-    end
-})
-Main:Slider({ -- Cooldown
-    Title = "Cooldown",
-    Step = 0.5,
-    Flag = "AutoshootCooldownSlider",
-    Value = {
-        Min = 0.5,
-        Max = 10,
-        Default = 2,
-    },
-    Callback = function(value)
-        getgenv().autoshoot_cooldown = value
-    end
-})
-Main:Space()
-
-getgenv().auto_throw_enabled = false
-getgenv().max_distance = 300
-getgenv().throw_cooldown = 2
-local autoThrowThread = nil
-local lastThrowTime = 0
-local function throwKnife(targetChar)
-    local tool = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool")
-    if not tool or not tool:FindFirstChild("RightHandle") then return end
-    local targetHrp = targetChar:FindFirstChild("HumanoidRootPart")
-    if not targetHrp then return end
-    local origin = CharacterRayOrigin(game.Players.LocalPlayer.Character)
-    local direction = (targetHrp.Position - origin).Unit
-    ReplicatedStorage.Remotes.ThrowStart:FireServer(origin, direction)
-    require(ReplicatedStorage.Modules.KnifeProjectileController)({
-        Speed = tool:GetAttribute("ThrowSpeed"),
-        KnifeProjectile = tool.RightHandle:Clone(),
-        Direction = direction,
-        Origin = origin
-    }, function(raycastResult)
-        ReplicatedStorage.Remotes.ThrowHit:FireServer(raycastResult and raycastResult.Instance,
-            raycastResult and raycastResult.Position)
-    end)
-    lastThrowTime = tick()
-end
-local uteuirhguh = Main:Toggle({ -- Enable auto throw knife
-    Title = "Enable auto throw knife",
-    Desc = "Automatically throws your knife at enemies",
-    Default = false,
-    Callback = function(Value)
-        getgenv().auto_throw_enabled = Value
-        if autoThrowThread then
-            task.cancel(autoThrowThread)
-            autoThrowThread = nil
-        end
-        if Value then
-            autoThrowThread = task.spawn(function()
-                while getgenv().auto_throw_enabled do
-                    if (tick() - lastThrowTime) >= getgenv().throw_cooldown then
-                        local myChar = game.Players.LocalPlayer.Character
-                        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-
-                        if myRoot then
-                            local closestTarget = nil
-                            local shortestDist = getgenv().max_distance
-                            for _, player in matchEnemies do
-                                if player ~= game.Players.LocalPlayer and player.Character and player.Team ~= Player.Team then
-                                    local enemyHrp = player.Character:FindFirstChild("HumanoidRootPart")
-                                    local enemyHum = player.Character:FindFirstChild("Humanoid")
-
-                                    if enemyHrp and enemyHum and enemyHum.Health > 0 then
-                                        local dist = (enemyHrp.Position - myRoot.Position).Magnitude
-                                        local params = RaycastParams.new()
-                                        params.FilterDescendantsInstances = { myChar, player.Character }
-                                        params.FilterType = Enum.RaycastFilterType.Exclude
-                                        local result = workspace:Raycast(myRoot.Position,
-                                            (enemyHrp.Position - myRoot.Position), params)
-
-                                        if dist < shortestDist and not result then
-                                            shortestDist = dist
-                                            closestTarget = player.Character
-                                        end
-                                    end
-                                end
-                            end
-
-                            if closestTarget then
-                                throwKnife(closestTarget)
-                            end
-                        end
-                    end
-                    task.wait(0.1)
-                end
-            end)
-        end
-    end
-})
-Main:Slider({ -- Max throw distance
-    Title = "Max Throw Distance",
-    Value = { Min = 0, Max = 1000, Default = 300 },
-    Callback = function(v) getgenv().max_distance = v end
-})
-Main:Slider({ -- Throw cooldown
-    Title = "Cooldown",
-    Value = { Min = 0.5, Max = 10, Default = 2 },
-    Callback = function(v) getgenv().throw_cooldown = v end
-})
-Main:Space()
-
-getgenv().triggerbot_enabled = false
-getgenv().triggerbot_firing = false
-getgenv().triggerbot_cooldown = 1
-local function triggerbot_valid_enemy(enemy)
-    if not enemy or enemy == Player then return false end
-    local character = enemy.Character
-    if not character or character.Parent ~= Workspace then return false end
-    if enemy.Team and enemy.Team == Player.Team then return false end
-    local humanoid = character:FindFirstChild("Humanoid")
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    local my_hrp = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if not (humanoid and hrp and my_hrp) then return false end
-    if humanoid.Health <= 0 then return false end
-    if Collection:HasTag(character, "Invulnerable") or Collection:HasTag(character, "SpeedTrail") then return false end
-    return true
-end
-local function triggerbot_shoot(target)
-    local my_char = Player.Character
-    local my_root = my_char and my_char:FindFirstChild("HumanoidRootPart")
-    local target_hrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-    if not (my_root and target_hrp) then
-        getgenv().triggerbot_firing = false
-        return
-    end
-    local hit_part = target.Character:FindFirstChild("LowerTorso")
-        or target.Character:FindFirstChild("UpperTorso")
-        or target.Character:FindFirstChild("Head")
-    if hit_part then
-        ShootGun(target)
-    else
-        getgenv().triggerbot_firing = false
-    end
-end
-RunService.Heartbeat:Connect(function()
-    if not getgenv().triggerbot_enabled then return end
-    if not getgenv().match then return end
-    if getgenv().triggerbot_firing then return end -- if locked then exit
-    local character = Player.Character
-    if not character then return end
-    if not getgenv().match then return end
-    local mousePos = UserInputService:GetMouseLocation()
-    local ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
-    local rayParams = RaycastParams.new()
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    rayParams.FilterDescendantsInstances = { character }
-    rayParams.IgnoreWater = true
-    local result = Workspace:Raycast(ray.Origin, ray.Direction * 2000, rayParams)
-    if not result then return end
-    local hitCharacter = result.Instance:FindFirstAncestorOfClass("Model")
-    if not hitCharacter then return end
-    local hitPlayer = Players:GetPlayerFromCharacter(hitCharacter)
-    if not hitPlayer then return end
-    if triggerbot_valid_enemy(hitPlayer) then
-        getgenv().triggerbot_firing = true -- lock from shooting
-        triggerbot_shoot(hitPlayer)
-        -- wait cooldown then unlock
-        task.delay(getgenv().triggerbot_cooldown, function()
-            getgenv().triggerbot_firing = false
-        end)
-    end
-end)
-Main:Toggle({ -- trigger bot toggle
-    Title = "Trigger Bot",
-    Desc = "Automatically shoots when your mouse hovers over an enemy",
-    Icon = "check",
-    Default = false,
-    Flag = "TriggerBotToggle",
-    Callback = function(Value)
-        getgenv().triggerbot_enabled = Value
-        if getgenv().triggerbot_enabled then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
-Main:Slider({ -- triggerbot cooldown
-    Title = "Trigger Bot Cooldown",
-    Step = 0.1,
-    Flag = "TriggerBotCooldownSlider",
-    Value = {
-        Min = 0,
-        Max = 3,
-        Default = 1,
-    },
-    Callback = function(value)
-        getgenv().triggerbot_cooldown = value
-    end
-})
-Main:Space()
-
-getgenv().hitbox_expander = false
-getgenv().hitbox_size = 13
-getgenv().hitbox_color = Color3.fromRGB(255, 0, 0)
-Main:Toggle({ -- hitbox toggle
-    Title = "Enable Hitbox Expander",
-    Desc = "Adds hitbox to all enemies",
-    Icon = "check",
-    Default = false,
-    Flag = "HitboxEnableToggle",
-    Callback = function(Value)
-        getgenv().hitbox_expander = Value
-        if getgenv().hitbox_expander then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if not getgenv().hitbox_expander then
-            for _, player in matchEnemies do
-                if player ~= Player then
-                    local character = player.Character
-                    local hrp = character and character:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        hrp.Size = Vector3.new(2, 2, 1)
-                        hrp.CanCollide = false
-                        local hit_box = hrp:FindFirstChild("hit_box")
-                        if hit_box then
-                            hit_box:Destroy()
-                        end
-                    end
-                end
-            end
-            return
-        end
-        task.spawn(function()
-            while getgenv().hitbox_expander and task.wait(0.1) do
-                for _, player in pairs(Players:GetPlayers()) do
-                    if player ~= Player and player.Character then
-                        local character = player.Character
-                        local hrp = character:FindFirstChild("HumanoidRootPart")
-                        if hrp then
-                            local enemy = player.Team ~= Player.Team
-                            if enemy then
-                                hrp.Size = Vector3.new(getgenv().hitbox_size, getgenv().hitbox_size,
-                                    getgenv().hitbox_size)
-                                hrp.CanCollide = true
-                                local hit_box = hrp:FindFirstChild("hit_box")
-                                if not hit_box then
-                                    local box_handle = Instance.new("BoxHandleAdornment")
-                                    box_handle.Name = "hit_box"
-                                    box_handle.Adornee = hrp
-                                    box_handle.AlwaysOnTop = true
-                                    box_handle.ZIndex = 10
-                                    box_handle.Size = hrp.Size
-                                    box_handle.Color3 = getgenv().hitbox_color
-                                    box_handle.Transparency = 0.8
-                                    box_handle.Parent = hrp
-                                else
-                                    hit_box.Size = hrp.Size
-                                end
-                            else
-                                hrp.Size = Vector3.new(2, 2, 1)
-                                hrp.CanCollide = false
-                                local hit_box = hrp:FindFirstChild("hit_box")
-                                if hit_box then
-                                    hit_box:Destroy()
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-    end
-})
-Main:Slider({ -- hitbox size
-    Title = "Hitbox Size",
-    Step = 1,
-    Flag = "HitboxSizeSlider",
-    Value = {
-        Min = 5,
-        Max = 100,
-        Default = 13,
-    },
-    Callback = function(size)
-        getgenv().hitbox_size = size
-    end
-})
-Main:Colorpicker({ -- hitbox color
-    Title = "Hitbox Color",
-    Default = Color3.fromRGB(255, 0, 0),
-    Transparency = 0,
-    Locked = false,
-    Flag = "HitboxColorPicker",
-    Callback = function(color)
-        getgenv().hitbox_color = color
-    end
-})
-
-Main:Space()
-getgenv().original_cooldowns = {}
-Main:Toggle({ -- remove gun cooldown
-    Title = "Remove Gun Cooldown",
-    Desc = "You may need to re-equip your weapon for changes to apply",
-    Icon = "check",
-    Default = false,
-    Flag = "RemoveGunCooldownToggle",
-    Callback = function(Value)
-        getgenv().remove_gun_cooldown = Value
-        if getgenv().remove_gun_cooldown then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if Value then
-            getgenv().original_cooldowns = {}
-            task.spawn(function()
-                while getgenv().remove_gun_cooldown do
-                    task.wait(0.1)
-                    local tools = {}
-                    for _, container in ipairs({ Player:FindFirstChild("Backpack"), Player.Character }) do
-                        if container then
-                            for _, tool in ipairs(container:GetChildren()) do
-                                if tool:IsA("Tool") and tool:FindFirstChild("Fire") then
-                                    table.insert(tools, tool)
-                                end
-                            end
-                        end
-                    end
-                    for _, tool in ipairs(tools) do
-                        if getgenv().original_cooldowns[tool] == nil then
-                            getgenv().original_cooldowns[tool] = tool:GetAttribute("Cooldown")
-                        end
-                        if tool:GetAttribute("Cooldown") ~= 0 then
-                            tool:SetAttribute("Cooldown", 0)
-                        end
-                    end
-                end
-            end)
-        else
-            for tool, cooldown in pairs(getgenv().original_cooldowns) do
-                if tool and tool.Parent then
-                    tool:SetAttribute("Cooldown", cooldown)
-                end
-            end
-            getgenv().original_cooldowns = {}
-        end
-    end,
-})
-
-local Esp = window:Tab({
-    Title = "Esp Highlights",
-    Icon = "eye",
-    Locked = false,
-})
-getgenv().esp_team_color = Color3.fromRGB(0, 255, 0)
-getgenv().esp_enemy_color = Color3.fromRGB(255, 0, 0)
-getgenv().esp_charms_highlighter = false
-local charms_esp = CoreGui:FindFirstChild("Highlights") or Instance.new("Folder")
-charms_esp.Name = "CharmsESP"
-charms_esp.Parent = CoreGui
-Esp:Toggle({ -- Enable Charms Highlighte
-    Title = "Enable Charms Highlighter",
-    Desc = "Highlights players full body",
-    Icon = "check",
-    Default = false,
-    Flag = "EspCharmsToggle",
-    Callback = function(Value)
-        getgenv().esp_charms_highlighter = Value
-        -- remove all highlight on false
-        if not getgenv().esp_charms_highlighter then
-            FeatureActivated(false)
-            for _, esp_players in ipairs(charms_esp:GetChildren()) do
-                esp_players:Destroy()
-            end
-            return
-        else
-            FeatureActivated(true)
-        end
-        task.spawn(function()
-            while getgenv().esp_charms_highlighter do
-                task.wait(0.1)
-                for _, v in matchEnemies do
-                    if not getgenv().esp_charms_highlighter then break end
-                    if v ~= Player then
-                        local character = v.Character
-                        if character then
-                            local highlight = charms_esp:FindFirstChild(v.Name)
-                            if not highlight then
-                                highlight = Instance.new("Highlight")
-                                highlight.Name = v.Name
-                                highlight.FillTransparency = 0.6
-                                highlight.OutlineTransparency = 0.4
-                                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                                highlight.Parent = charms_esp
-                            end
-                            local teamColor = (v.Team == Player.Team)
-                                and getgenv().esp_team_color
-                                or getgenv().esp_enemy_color
-                            highlight.FillColor = teamColor
-                            highlight.OutlineColor = teamColor
-                            highlight.Adornee = character
-                        end
-                    end
-                end
-            end
-        end)
-    end
-})
-getgenv().esp_skeleton = false
-local skeleton_folder = CoreGui:FindFirstChild("Skeletons") or Instance.new("Folder")
-skeleton_folder.Name = "Skeletons"
-skeleton_folder.Parent = CoreGui
-Esp:Toggle({ -- Enable Skeletal Highlighter
-    Title = "Enable Skeletal Highlighter",
-    Desc = "Highlights players skeleton",
-    Icon = "check",
-    Default = false,
-    Flag = "EspSkeletonToggle",
-    Callback = function(Value)
-        getgenv().esp_skeleton = Value
-        local function cleanup()
-            for _, child in ipairs(skeleton_folder:GetChildren()) do
-                child:Destroy()
-            end
-        end
-        if not Value then
-            cleanup()
-            FeatureActivated(false)
-            return
-        else
-            FeatureActivated(true)
-        end
-        task.spawn(function()
-            local function createLine()
-                local line = Instance.new("LineHandleAdornment")
-                line.Thickness = 2
-                line.ZIndex = 10
-                line.AlwaysOnTop = true
-                return line
-            end
-            local bones = {
-                { "Head",       "UpperTorso" }, { "UpperTorso", "LowerTorso" },
-                { "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" },
-                { "UpperTorso", "RightUpperArm" }, { "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" },
-                { "LowerTorso", "LeftUpperLeg" }, { "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" },
-                { "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" }
-            }
-            while getgenv().esp_skeleton do
-                task.wait(0.1)
-                for _, v in matchEnemies do
-                    local char = v.Character
-                    local holder = skeleton_folder:FindFirstChild(v.Name)
-                    if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 then
-                        if not holder then
-                            holder = Instance.new("Folder")
-                            holder.Name = v.Name
-                            holder.Parent = skeleton_folder
-                        end
-                        local color = (v.Team == Player.Team) and getgenv().esp_team_color or getgenv().esp_enemy_color
-                        for i, bonePair in ipairs(bones) do
-                            local p1, p2 = char:FindFirstChild(bonePair[1]), char:FindFirstChild(bonePair[2])
-                            if p1 and p2 then
-                                local line = holder:FindFirstChild(tostring(i)) or createLine()
-                                line.Name = tostring(i)
-                                line.Color3 = color
-                                line.Adornee = p1
-                                line.CFrame = CFrame.new(Vector3.zero, p1.CFrame:PointToObjectSpace(p2.Position))
-                                line.Length = (p1.Position - p2.Position).Magnitude
-                                line.Parent = holder
-                            end
-                        end
-                    elseif holder then
-                        holder:Destroy()
-                    end
-                end
-                for _, child in ipairs(skeleton_folder:GetChildren()) do
-                    if not Players:FindFirstChild(child.Name) then
-                        child:Destroy()
-                    end
-                end
-            end
-            cleanup()
-        end)
-    end
-})
-getgenv().esp_tracers = false
-local tracers_folder = CoreGui:FindFirstChild("Tracers") or Instance.new("Folder")
-tracers_folder.Name = "Tracers"
-tracers_folder.Parent = CoreGui
-local RunService = game:GetService("RunService")
-local tracerConnection = nil -- Variable to hold our RenderStepped loop
-
-Esp:Toggle({
-    Title = "Enable Tracers Highlighter",
-    Desc = "Draws lines from your character to others smoothly.",
-    Icon = "check",
-    Default = false,
-    Flag = "EspTracersToggle",
-    Callback = function(Value)
-        getgenv().esp_tracers = Value
-
-        local function cleanup()
-            for _, child in ipairs(tracers_folder:GetChildren()) do
-                child:Destroy()
-            end
-        end
-
-        -- Disconnect existing RenderStepped connection if toggled off
-        if tracerConnection then
-            tracerConnection:Disconnect()
-            tracerConnection = nil
-        end
-
-        if not Value then
-            cleanup()
-            if FeatureActivated then FeatureActivated(false) end
-            return
-        else
-            if FeatureActivated then FeatureActivated(true) end
-        end
-
-        -- FIXED: Run on every single frame render for flawless fluidity
-        tracerConnection = RunService.RenderStepped:Connect(function()
-            if not getgenv().esp_tracers then
-                if tracerConnection then
-                    tracerConnection:Disconnect()
-                    tracerConnection = nil
-                end
-                cleanup()
-                return
-            end
-
-            local myChar = Player.Character
-            local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-
-            if myRoot then
-                for _, v in ipairs(matchEnemies) do
-                    if v ~= Player and v.Parent then
-                        local char = v.Character
-                        local tracer = tracers_folder:FindFirstChild(v.Name)
-
-                        if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 then
-                            if not tracer then
-                                tracer = Instance.new("LineHandleAdornment")
-                                tracer.Name = v.Name
-                                tracer.Thickness = 1.5
-                                tracer.ZIndex = 10
-                                tracer.AlwaysOnTop = true
-                                tracer.Parent = tracers_folder
-                            end
-
-                            local targetRoot = char.HumanoidRootPart
-                            local color = (v.Team == Player.Team) and getgenv().esp_team_color or
-                            getgenv().esp_enemy_color
-
-                            -- FIXED MATH: Adorn to Terrain and trace directly through World Space coordinates
-                            tracer.Color3 = color
-                            tracer.Adornee = workspace.Terrain
-                            tracer.CFrame = CFrame.lookAt(myRoot.Position, targetRoot.Position)
-                            tracer.Length = (myRoot.Position - targetRoot.Position).Magnitude
-                        elseif tracer then
-                            tracer:Destroy()
-                        end
-                    end
-                end
-            else
-                cleanup()
-            end
-
-            -- Keep the folder clean of disconnected/left players
-            for _, child in ipairs(tracers_folder:GetChildren()) do
-                if not Players:FindFirstChild(child.Name) then
-                    child:Destroy()
-                end
-            end
-        end)
-    end
-})
-Esp:Colorpicker({ -- Team Color Highlight
-    Title = "Team Color Highlight",
-    Desc = "Esp color for teammates",
-    Default = Color3.fromRGB(0, 255, 0),
-    Transparency = 0,
-    Locked = false,
-    Flag = "EspTeamColorPicker",
-    Callback = function(color)
-        getgenv().esp_team_color = color
-    end
-})
-Esp:Colorpicker({ -- Enemy Color Highlight
-    Title = "Enemy Color Highlight",
-    Desc = "Esp color for enemies",
-    Default = Color3.fromRGB(255, 0, 0),
-    Transparency = 0,
-    Locked = false,
-    Flag = "EspEnemyColorPicker",
-    Callback = function(color)
-        getgenv().esp_enemy_color = color
-    end
-})
-
-local Killing = window:Tab({
-    Title = "Kill All",
-    Icon = "skull",
-    Locked = false,
-})
-getgenv().autoKillGun = false
-Killing:Button({ -- [GUN] Kill all players once
-    Title = "[GUN] Kill all players once",
-    Desc = "Kills all players in your server once",
-    Locked = false,
-    Callback = function()
-        if getgenv().match then
-            local players = game:GetService("Players")
-            local player = players.LocalPlayer
-            local myMatch = player:GetAttribute("Match")
-            if myMatch then
-                equipGun()
-                wind:Notify({
-                    Title = "Killing all players!",
-                    Content =
-                    "Enjoying SelikHub? Join our discord server located in the Welcome tab for even better stuff!",
-                    Duration = 3,
-                    Icon = "rbxassetid://139687752061139",
-                })
-                for _, plr in matchEnemies do
-                    if plr.Team ~= player.Team and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-                        local target = plr.Character.HumanoidRootPart
-                        local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-                        if origin then
-                            local ShootGun = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShootGun")
-                            ShootGun:FireServer(origin.Position, target.Position, target, target.Position)
-                        end
-                    end
-                    task.wait(0.1)
-                end
-            end
-        end
-    end
-})
-Killing:Toggle({ -- [GUN] Auto kill all players
-    Title = "[GUN] Auto kill all players",
-    Desc = "Kills everyone constantly in your server with gun",
-    Value = false,
-    Callback = function(state)
-        getgenv().autoKillGun = state
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
-task.spawn(function() -- [GUN] auto kill all loop
-    local players = game:GetService("Players")
-    local player = players.LocalPlayer
-    while true do
-        if getgenv().autoKillGun then
-            local myMatch = player:GetAttribute("Match")
-            if myMatch then
-                equipGun()
-                for _, plr in matchEnemies do
-                    if plr.Team ~= player.Team and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-                        local target = plr.Character.HumanoidRootPart
-                        local origin = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-                        if origin then
-                            local ShootGun = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShootGun")
-                            ShootGun:FireServer(origin.Position, target.Position, target, target.Position)
-                        end
-                    end
-                end
-            end
-        end
-        task.wait(0.1)
-    end
-end)
-getgenv().autoKillKnife = false
-Killing:Button({ -- [KNIFE] Kill all players once
-    Title = "[KNIFE] Kill all players once",
-    Desc = "Kills all players in your server once",
-    Locked = false,
-    Callback = function()
-        if getgenv().match then
-            local players = game:GetService("Players")
-            local player = players.LocalPlayer
-            local myMatch = player:GetAttribute("Match")
-            if myMatch then
-                equipKnife()
-                wind:Notify({
-                    Title = "Killing all players!",
-                    Content =
-                    "Enjoying SelikHub? Join our discord server located in the Welcome tab for even better stuff!",
-                    Duration = 3,
-                    Icon = "rbxassetid://139687752061139",
-                })
-                for _, target in ipairs(Players:GetPlayers()) do
-                    if target ~= player and target.Character then
-                        local humanoid = target.Character:FindFirstChild("Humanoid")
-                        local rootPart = target.Character:FindFirstChild("HumanoidRootPart")
-                        if humanoid and humanoid.Health > 0 and rootPart then
-                            local knifeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ThrowHit")
-                            knifeRemote:FireServer(rootPart, rootPart.Position)
-                        end
-                    end
-                    task.wait(0.1)
-                end
-            end
-        end
-    end
-})
-Killing:Toggle({ -- [KNIFE] Auto kill all players
-    Title = "[KNIFE] Auto kill all players",
-    Desc = "Kills everyone constantly in your server with knife",
-    Value = false,
-    Callback = function(state)
-        getgenv().autoKillKnife = state
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
-task.spawn(function() -- [KNIFE] auto kill all loop
-    local players = game:GetService("Players")
-    local player = players.LocalPlayer
-    while true do
-        if getgenv().autoKillKnife then
-            local myMatch = player:GetAttribute("Match")
-            if myMatch then
-                equipKnife()
-                for _, target in matchEnemies do
-                    if target ~= player and target.Character then
-                        local humanoid = target.Character:FindFirstChild("Humanoid")
-                        local rootPart = target.Character:FindFirstChild("HumanoidRootPart")
-                        if humanoid and humanoid.Health > 0 and rootPart then
-                            local knifeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ThrowHit")
-                            knifeRemote:FireServer(rootPart, rootPart.Position)
-                        end
-                    end
-                end
-            end
-        end
-        task.wait(0.1)
-    end
+RunService:BindToRenderStep("OasisGlobalRainbowSync", Enum.RenderPriority.First.Value, function(dt)
+	if not running then return end
+	local stepDt = math.min(dt or 0.016, 0.05)
+	sharedRainbowHue = (sharedRainbowHue + stepDt * (tonumber(globalRainbowSpeed) or 0.25)) % 1
 end)
 
-local Ability = window:Tab({
-    Title = "Abilitys",
-    Icon = "zap",
-    Locked = false,
-})
-getgenv().autoShroud = false
-getgenv().lowExecutorsShroud = false
-getgenv().shroudRate = 1
-local ConfigSuccess, Config = pcall(function()
-    return require(game:GetService("ReplicatedStorage").Ability.AbilityConfig)
-end)
-local ActivateShroud = ReplicatedStorage.Ability:WaitForChild("ActivateShroud")
-local isLocked = (not ConfigSuccess)
-local originals = {
-    SprintCooldown = not isLocked and Config.SprintCooldown or 15,
-    DashCooldown = not isLocked and Config.DashCooldown or 6,
-    ShroudCooldown = not isLocked and Config.ShroudCooldown or 7,
-    SoulReapCombatDelay = not isLocked and Config.SoulReapCombatDelay or 0.35
-}
-if isLocked then
-    uteuirhguh:Lock()
-end
-local function blind(targetPlayer)
-    local character = Players.LocalPlayer.Character
-    if targetPlayer and targetPlayer.Character and character then
-        local targetPart = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-        local root = character:FindFirstChild("HumanoidRootPart")
+-- ==================== 1. SCREEN STRETCH (X / Y) ====================
+local stretchEnabled = false
+local stretchX = 0.80
+local stretchY = 1.00
+local baseFov = nil
 
-        if targetPart and root then
-            local origin
-            local direction
-
-            if getgenv().lowExecutorsShroud then
-                origin = root.Position
-                direction = (targetPart.Position - origin).Unit
-                ActivateShroud:FireServer(origin, direction)
-            else
-                local s1, CharacterRayOrigin = pcall(function()
-                    return require(ReplicatedStorage.Modules
-                        .CharacterRayOrigin)
-                end)
-                local s2, ShroudProjectileController = pcall(function()
-                    return require(ReplicatedStorage.Ability
-                        .ShroudProjectileController)
-                end)
-                if s1 and s2 then
-                    origin = CharacterRayOrigin(character)
-                    direction = (targetPart.Position - origin).Unit
-                    ActivateShroud:FireServer(origin, direction)
-                    ShroudProjectileController(origin, direction)
-                else
-                    getgenv().lowExecutorsShroud = true
-                    origin = root.Position
-                    direction = (targetPart.Position - origin).Unit
-                    ActivateShroud:FireServer(origin, direction)
-                end
-            end
-        end
-    end
+local function restoreFov()
+	local cam = workspace.CurrentCamera
+	if cam and baseFov then
+		pcall(function()
+			cam.FieldOfView = baseFov
+		end)
+	end
+	baseFov = nil
 end
 
-Ability:Toggle({ -- Auto Shroud All
-    Title = "Auto Shroud All",
-    Desc = "Automatically blinds all enemies in match",
-    Value = false,
-    Callback = function(state)
-        getgenv().autoShroud = state
-    end
-})
-Ability:Toggle({ -- Low Executor Mode
-    Title = "Low Executor Mode",
-    Desc = "Supports all executors, may not notice shroud box/sound but blinds enemy and saves FPS",
-    Value = false,
-    Callback = function(state)
-        getgenv().lowExecutorsShroud = state
-    end
-})
-Ability:Slider({ -- Shrouds firing to enemies
-    Title = "Amount of Shrouds per Enemy",
-    Desc = "Adjust firing rate per enemy, a high number increases fps for entire game",
-    Step = 0.1,
-    Value = {
-        Min = 1,
-        Max = 10000,
-        Default = 1,
-    },
-    Callback = function(value)
-        getgenv().shroudRate = value
-    end
-})
-task.spawn(function() -- auto shoot shroud
-    while true do
-        if getgenv().autoShroud then
-            local matchId = Players.LocalPlayer:GetAttribute("Match")
-            for _, p in matchEnemies do
-                blind(p)
-            end
-            task.wait(1 / getgenv().shroudRate)
-        else
-            task.wait(0.5)
-        end
-    end
+pcall(function()
+	RunService:UnbindFromRenderStep("OasisScreenStretch")
 end)
 
-Ability:Space()
-task.spawn(function()
-    if not isLocked then
-        lockedParagraph:Destroy()
-    end
+RunService:BindToRenderStep("OasisScreenStretch", Enum.RenderPriority.Camera.Value + 2, function()
+	local cam = workspace.CurrentCamera
+	if not running or not stretchEnabled or not cam then
+		if baseFov then restoreFov() end
+		return
+	end
+
+	local sx = math.clamp(tonumber(stretchX) or 1, 0.50, 1.50)
+	local sy = math.clamp(tonumber(stretchY) or 1, 0.50, 1.50)
+
+	if math.abs(sx - 1) < 0.002 and math.abs(sy - 1) < 0.002 then
+		if baseFov then restoreFov() end
+		return
+	end
+
+	if not baseFov then
+		baseFov = cam.FieldOfView
+	end
+
+	local ratio = sx / sy
+	local targetFov = math.clamp((baseFov or 70) / math.clamp(ratio, 0.65, 1.55), 20, 120)
+	cam.FieldOfView = targetFov
+
+	local cf = cam.CFrame
+	local cx = math.clamp(sx, 0.82, 1.18)
+	local cy = math.clamp(sy, 0.82, 1.18)
+	local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+
+	cam.CFrame = CFrame.new(
+		px, py, pz,
+		r00 * cx, r01 * cy, r02,
+		r10 * cx, r11 * cy, r12,
+		r20 * cx, r21 * cy, r22
+	)
 end)
-Ability:Toggle({ -- Remove Sprint Cooldown
-    Title = "Remove Sprint Cooldown",
-    Locked = isLocked,
-    Value = false,
-    Callback = function(state)
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if not isLocked then
-            Config.SprintCooldown = state and 0 or originals.SprintCooldown
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Toggle({ -- Remove Dash Cooldown
-    Title = "Remove Dash Cooldown",
-    Locked = isLocked,
-    Value = false,
-    Callback = function(state)
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if not isLocked then
-            Config.DashCooldown = state and 0 or originals.DashCooldown
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Toggle({ -- Remove Shroud Cooldown
-    Title = "Remove Shroud Cooldown",
-    Locked = isLocked,
-    Value = false,
-    Callback = function(state)
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if not isLocked then
-            Config.ShroudCooldown = state and 0 or originals.ShroudCooldown
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Toggle({ -- Remove Soul Reap Combat Delay
-    Title = "Remove Soul Reap Combat Delay",
-    Locked = isLocked,
-    Value = false,
-    Callback = function(state)
-        if state then
-            FeatureActivated(true)
-        else
-            FeatureActivated(false)
-        end
-        if not isLocked then
-            Config.SoulReapCombatDelay = state and 0 or originals.SoulReapCombatDelay
-        else
-            NotSupportedFeature()
-        end
-    end
-})
 
-Ability:Space()
-Ability:Slider({ -- Sprint Time
-    Title = "Sprint Time",
-    Step = 0.5,
-    Locked = isLocked,
-    Value = {
-        Min = 0.5,
-        Max = 10,
-        Default = not isLocked and Config.SprintTime or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.SprintTime = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Sprint Boost
-    Title = "Sprint Boost",
-    Step = 0.1,
-    Locked = isLocked,
-    Value = {
-        Min = 0,
-        Max = 5,
-        Default = not isLocked and Config.SprintBoost or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.SprintBoost = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Soul Reap Time
-    Title = "Soul Reap Time",
-    Step = 0.5,
-    Locked = isLocked,
-    Value = {
-        Min = 0.5,
-        Max = 10,
-        Default = not isLocked and Config.SoulReapTime,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.SoulReapTime = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Soul Reap Speed Boost
-    Title = "Soul Reap Speed Boost",
-    Step = 0.1,
-    Locked = isLocked,
-    Value = {
-        Min = 0.1,
-        Max = 10,
-        Default = not isLocked and Config.SoulReapSpeedBoost or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.SoulReapSpeedBoost = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Propeller Jump Boost
-    Title = "Propeller Jump Boost",
-    Step = 0.1,
-    Locked = isLocked,
-    Value = {
-        Min = 0.1,
-        Max = 5,
-        Default = not isLocked and Config.PropellerJumpBoost or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.PropellerJumpBoost = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Shroud Time
-    Title = "Shroud Time",
-    Step = 0.5,
-    Locked = isLocked,
-    Value = {
-        Min = 0.5,
-        Max = 10,
-        Default = not isLocked and Config.ShroudTime or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.ShroudTime = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Shroud Projectile Speed
-    Title = "Shroud Projectile Speed",
-    Step = 2.5,
-    Locked = isLocked,
-    Value = {
-        Min = 2.5,
-        Max = 100,
-        Default = not isLocked and Config.ShroudProjectileSpeed or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.ShroudProjectileSpeed = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
-Ability:Slider({ -- Shroud Projectile Range
-    Title = "Shroud Projectile Range",
-    Step = 5,
-    Locked = isLocked,
-    Value = {
-        Min = 5,
-        Max = 1000,
-        Default = not isLocked and Config.ShroudProjectileRange or 0,
-    },
-    Callback = function(value)
-        if not isLocked then
-            Config.ShroudProjectileRange = value
-        else
-            NotSupportedFeature()
-        end
-    end
-})
+-- ==================== 2. ANGEL WINGS ====================
+local wingsEnabled = false
+local wingsScale = 1.15
+local wingsSpeed = 1.65
+local wingsFlapAmp = 22
+local wingsGlow = false
+local wingsRainbow = false
+local wingsColorEnabled = true
+local wingsColor = Color3.fromRGB(245, 248, 255)
+local defaultWingColor = Color3.fromRGB(245, 248, 255)
 
-local Teleport = window:Tab({
-    Title = "Teleport",
-    Icon = "map-pin",
-    Locked = false,
-})
+local wingsModel = nil
+local wingJoints = { left = {}, right = {} }
+local wingsConn = nil
+local charAddedConn = nil
 
-local lobby = workspace:WaitForChild("Lobby")
-local groups = { DuelRing_1v1 = 1, DuelRing_2v2 = 2, DuelRing_3v3 = 3, DuelRing_4v4 = 4 }
-local autoWalkToDuelPad = false
-local currentPadModel = nil
-local lastJumpTime = 0
-local function walkTo(model)
-    local character = Player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    local rootPart = character:FindFirstChild("HumanoidRootPart")
-    if humanoid and rootPart and model and model.PrimaryPart then
-        local targetPosition = model.PrimaryPart.Position
-        local distance = (rootPart.Position - targetPosition).Magnitude
-        if distance <= 6 then
-            getgenv().noclip = false
-            for _, part in ipairs(character:GetDescendants()) do
-                if part:IsA("BasePart") then
-                    part.CanCollide = true
-                end
-            end
-            return
-        end
-        humanoid.WalkSpeed = 35
-        humanoid:MoveTo(targetPosition)
-        if os.clock() - lastJumpTime >= 2 then
-            humanoid.Jump = true
-            lastJumpTime = os.clock()
-        end
-        getgenv().noclip = true
-        for _, part in ipairs(character:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = false
-            end
-        end
-    end
+local function getEffectiveWingColor()
+	if wingsRainbow then
+		return globalRainbowSync and getSyncedRainbowColor(0) or Color3.fromHSV(sharedRainbowHue % 1, 0.85, 1)
+	end
+	return wingsColorEnabled and wingsColor or defaultWingColor
 end
-Teleport:Toggle({
-    Title = "Enable auto walk to duel pads",
-    Desc = "Automatically walks to an available duel pad accurately",
-    Default = false,
-    Flag = "AutoWalkDuelPadToggle",
-    Callback = function(value)
-        autoWalkToDuelPad = value
-    end
-})
-Teleport:Space()
-task.spawn(function()
-    while true do
-        if executionID ~= _G.executionID then break end
-        if not Player:GetAttribute("Match") then
-            if autoWalkToDuelPad then
-                local character = Player.Character
-                local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-                if currentPadModel and rootPart then
-                    local currentMaxCount = 1
-                    for groupName, maxCount in pairs(groups) do
-                        if lobby:FindFirstChild("DuelRingsGroup") and lobby.DuelRingsGroup:FindFirstChild(groupName) then
-                            if lobby.DuelRingsGroup[groupName]:FindFirstChild(currentPadModel.Name) then
-                                currentMaxCount = maxCount
-                                break
-                            end
-                        end
-                    end
-                    if currentMaxCount == 1 then
-                        local opponentFound = false
-                        for _, otherPlayer in ipairs(game:GetService("Players"):GetPlayers()) do
-                            if otherPlayer ~= Player and otherPlayer.Character then
-                                local otherRoot = otherPlayer.Character:FindFirstChild("HumanoidRootPart")
-                                if otherRoot then
-                                    local dist = (rootPart.Position - otherRoot.Position).Magnitude
-                                    if dist <= 8 then
-                                        opponentFound = true
-                                        break
-                                    end
-                                end
-                            end
-                        end
-                        if not opponentFound then
-                            currentPadModel = nil
-                        end
-                    end
-                end
-                if currentPadModel and rootPart then
-                    local stillValid = false
-                    for _, groupFolder in ipairs(lobby:GetChildren()) do
-                        if groupFolder.Name == "DuelRingsGroup" then
-                            for groupName, maxCount in pairs(groups) do
-                                local ringFolder = groupFolder:FindFirstChild(groupName)
-                                if ringFolder and ringFolder:FindFirstChild(currentPadModel.Name) then
-                                    local totalPlayersInGroup = 0
-                                    local maxPlayersForGroup = maxCount * 2
-                                    local targetedPadStillNeedsPlayer = false
-                                    for _, model in ipairs(ringFolder:GetChildren()) do
-                                        if model:IsA("Model") and model.Name == "DuelPad" then
-                                            local count = model:GetAttribute("CharacterCount") or 0
-                                            totalPlayersInGroup = totalPlayersInGroup + count
-                                            if model == currentPadModel and count < maxCount then
-                                                targetedPadStillNeedsPlayer = true
-                                            end
-                                        end
-                                    end
-                                    if (totalPlayersInGroup == maxPlayersForGroup - 1 and targetedPadStillNeedsPlayer) or (totalPlayersInGroup == maxPlayersForGroup) then
-                                        stillValid = true
-                                    end
-                                    break
-                                end
-                            end
-                        end
-                        if stillValid then break end
-                    end
-                    if not stillValid then currentPadModel = nil end
-                end
-                if not currentPadModel then
-                    local foundNewPad = false
-                    for _, groupFolder in ipairs(lobby:GetChildren()) do
-                        if groupFolder.Name == "DuelRingsGroup" then
-                            for groupName, maxCount in pairs(groups) do
-                                local ringFolder = groupFolder:FindFirstChild(groupName)
-                                if ringFolder then
-                                    local pads = {}
-                                    local totalPlayersInGroup = 0
-                                    local maxPlayersForGroup = maxCount * 2
-                                    for _, model in ipairs(ringFolder:GetChildren()) do
-                                        if model:IsA("Model") and model.Name == "DuelPad" then
-                                            local count = model:GetAttribute("CharacterCount") or 0
-                                            totalPlayersInGroup = totalPlayersInGroup + count
-                                            table.insert(pads, { model = model, count = count })
-                                        end
-                                    end
-                                    if totalPlayersInGroup == maxPlayersForGroup - 1 then
-                                        for _, pad in ipairs(pads) do
-                                            if pad.count < maxCount then
-                                                local opponentReady = true
-                                                if maxCount == 1 then
-                                                    opponentReady = false
-                                                    for _, otherPlayer in ipairs(game:GetService("Players"):GetPlayers()) do
-                                                        if otherPlayer ~= Player and otherPlayer.Character then
-                                                            local otherRoot = otherPlayer.Character:FindFirstChild(
-                                                                "HumanoidRootPart")
-                                                            if otherRoot and pad.model.PrimaryPart then
-                                                                local dist = (otherRoot.Position - pad.model.PrimaryPart.Position)
-                                                                    .Magnitude
-                                                                if dist <= 8 then -- Opponent is waiting at the pad
-                                                                    opponentReady = true
-                                                                    break
-                                                                end
-                                                            end
-                                                        end
-                                                    end
-                                                end
-                                                if opponentReady then
-                                                    walkTo(pad.model)
-                                                    if rootPart and pad.model.PrimaryPart then
-                                                        local distance = (rootPart.Position - pad.model.PrimaryPart.Position)
-                                                            .Magnitude
-                                                        if distance <= 6 then currentPadModel = pad.model end
-                                                    end
-                                                    foundNewPad = true
-                                                    task.wait(0.5)
-                                                    break
-                                                end
-                                            end
-                                        end
-                                    end
-                                end
-                                if foundNewPad then break end
-                            end
-                        end
-                        if foundNewPad then break end
-                    end
-                end
-            else
-                currentPadModel = nil
-            end
-        else
-            currentPadModel = nil
-        end
-        task.wait(0.2)
-    end
-end)
-if lobby and lobby:FindFirstChild("DuelRingsGroup") then
-    for groupName, _ in pairs(groups) do
-        local ringFolder = lobby.DuelRingsGroup:FindFirstChild(groupName)
-        if ringFolder then
-            local padIndex = 1
-            for _, model in ipairs(ringFolder:GetChildren()) do
-                if model:IsA("Model") and model.Name == "DuelPad" then
-                    local sideName = (padIndex % 2 == 1) and "Right" or "Left"
-                    local cleanTitle = "Walk to " .. groupName .. " " .. sideName
 
-                    Teleport:Button({
-                        Title = cleanTitle,
-                        Locked = false,
-                        Callback = function()
-                            wind:Notify({
-                                Title = "Walking to position!",
-                                Content =
-                                "Enjoying SelikHub? Join our discord server located in the Welcome tab for even better stuff!",
-                                Duration = 3,
-                                Icon = "rbxassetid://139687752061139",
-                            })
+local function applyWingStyleInstant()
+	if not wingsModel then return end
+	local activeCol = getEffectiveWingColor()
+	local mat = wingsGlow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 
-                            walkTo(model)
-                        end
-                    })
-                    padIndex = padIndex + 1
-                end
-            end
-        end
-    end
+	for _, key in ipairs({ "left", "right" }) do
+		local wData = wingJoints[key]
+		if wData and wData.segments then
+			for _, sData in ipairs(wData.segments) do
+				if sData.bone then
+					sData.bone.Color = activeCol
+					sData.bone.Material = mat
+				end
+				for _, f in ipairs(sData.feathers or {}) do
+					if f.primary then
+						f.primary.Color = activeCol
+						f.primary.Material = mat
+					end
+					if f.secondary then
+						f.secondary.Color = activeCol
+						f.secondary.Material = mat
+					end
+					if f.covert then
+						f.covert.Color = activeCol
+						f.covert.Material = mat
+					end
+				end
+			end
+		end
+	end
 end
-local fov = window:Tab({
-    Title = "FOV Shooting",
-    Icon = "crosshair",
-    Locked = false,
-})
-local fov_autoshoot_enabled = false
-local fov_manualShoot_enabled = false
-local fov_circle_enabled = false
-local fov_radius = 100
-local fov_shoot_cooldown = 1
-local fov_last_shot = 0
-local fov_circle = nil
-local fov_gunController = nil
-local fov_autoshoot_toggle = nil
-local fov_manual_toggle = nil
-local function createFovCircle()
-    if fov_circle then
-        fov_circle:Remove()
-    end
-    fov_circle = Drawing.new("Circle")
-    fov_circle.Thickness = 2
-    fov_circle.NumSides = 64
-    fov_circle.Radius = fov_radius
-    fov_circle.Color = Color3.fromRGB(255, 255, 255)
-    fov_circle.Transparency = 1
-    fov_circle.Visible = false
-    fov_circle.Filled = false
-end
-createFovCircle()
-local function update_fov_circle()
-    if fov_circle and fov_circle_enabled then
-        local mouse_pos = UserInputService:GetMouseLocation()
-        fov_circle.Position = Vector2.new(mouse_pos.X, mouse_pos.Y)
-        fov_circle.Radius = fov_radius
-        fov_circle.Visible = true
-    elseif fov_circle then
-        fov_circle.Visible = false
-    end
-end
-local function is_in_fov(target_position)
-    local screen_pos, on_screen = Camera:WorldToViewportPoint(target_position)
-    if not on_screen then
-        return false
-    end
-    local mouse_pos = UserInputService:GetMouseLocation()
-    local distance = math.sqrt((screen_pos.X - mouse_pos.X) ^ 2 + (screen_pos.Y - mouse_pos.Y) ^ 2)
-    return distance <= fov_radius
-end
-local function has_clear_los(from_pos, to_pos, target_character)
-    local params = RaycastParams.new()
-    params.FilterDescendantsInstances = { Player.Character, target_character }
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    local result = Workspace:Raycast(from_pos, (to_pos - from_pos), params)
-    if result then
-        if not result.Instance:IsDescendantOf(target_character) then
-            return false
-        end
-    end
-    return true
-end
-local function valid_enemy(enemy)
-    if not enemy or enemy == Player then
-        return false
-    end
-    local character = enemy.Character
-    if not character or character.Parent ~= Workspace then
-        return false
-    end
-    if enemy.Team and enemy.Team == Player.Team then
-        return false
-    end
-    local humanoid = character:FindFirstChild("Humanoid")
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    local my_hrp = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if not (humanoid and hrp and my_hrp) then
-        return false
-    end
-    if humanoid.Health <= 0 then
-        return false
-    end
-    if Collection:HasTag(character, "Invulnerable") or Collection:HasTag(character, "SpeedTrail") then
-        return false
-    end
-    return true
-end
-local function shoot_enemy(target)
-    local my_char = Player.Character
-    local my_root = my_char and my_char:FindFirstChild("HumanoidRootPart")
-    local target_hrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-    if not (my_root and target_hrp) then
-        return false
-    end
-    if not has_clear_los(my_root.Position, target_hrp.Position, target.Character) then
-        return false
-    end
-    if not is_in_fov(target_hrp.Position) then
-        return false
-    end
-    local current_time = tick()
-    if current_time - fov_last_shot < fov_shoot_cooldown then
-        return false
-    end
 
-    local hit_part = target.Character:FindFirstChild("LowerTorso") or
-        target.Character:FindFirstChild("UpperTorso") or
-        target.Character:FindFirstChild("Head")
-
-    if hit_part then
-        ShootGun(target)
-        fov_last_shot = current_time
-        return true
-    end
-    return false
+local function destroyWings()
+	if wingsConn then
+		pcall(function() wingsConn:Disconnect() end)
+		wingsConn = nil
+	end
+	if wingsModel then
+		pcall(function() wingsModel:Destroy() end)
+		wingsModel = nil
+	end
+	wingJoints = { left = {}, right = {} }
 end
-RunService.Heartbeat:Connect(function()
-    update_fov_circle()
-    if not fov_autoshoot_enabled then
-        return
-    end
-    local my_char = Player.Character
-    if not my_char then
-        return
-    end
-    for _, enemy in pairs(Players:GetPlayers()) do
-        if valid_enemy(enemy) then
-            if shoot_enemy(enemy) then
-                break
-            end
-        end
-    end
-end)
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if fov_manualShoot_enabled and input.UserInputType == Enum.UserInputType.MouseButton1 then
-        local current_time = tick()
-        if current_time - fov_last_shot < fov_shoot_cooldown then
-            return
-        end
-        local my_char = Player.Character
-        if not my_char then
-            return
-        end
-        for _, enemy in pairs(Players:GetPlayers()) do
-            if valid_enemy(enemy) then
-                if shoot_enemy(enemy) then
-                    break
-                end
-            end
-        end
-    end
-end)
-local function start_gun_controller_loop()
-    if fov_gunController then
-        task.cancel(fov_gunController)
-    end
-    fov_gunController = task.spawn(function()
-        while fov_manualShoot_enabled do
-            task.wait()
-            local gun_controller = Workspace:FindFirstChild(Player.Name)
-            if gun_controller then
-                local controller = gun_controller:FindFirstChild("GunController")
-                if controller then
-                    controller.Parent = nil
-                end
-            end
-        end
-    end)
-end
-local function stop_gun_controller_loop()
-    if fov_gunController then
-        task.cancel(fov_gunController)
-        fov_gunController = nil
-    end
-end
-local fov_circle_toggle = nil
-fov_circle_toggle = fov:Toggle({ -- enable fov circle
-    Title = "Draw FOV Circle",
-    Desc = "Show the FOV circle around your mouse (aimbot still works while hidden)",
-    Default = false,
-    Flag = "EnableFovCircle",
-    Callback = function(value)
-        fov_circle_enabled = value
-        if fov_circle then
-            fov_circle.Visible = value
-        end
-    end
-})
-local fov_toggle_key = Enum.KeyCode.RightControl
-fov:Keybind({ -- draw/undraw keybind
-    Title = "Draw/Undraw Keybind",
-    Desc = "Instantly hides or shows the FOV circle",
-    Value = "RightControl",
-    Flag = "FovCircleKeybind",
-    Callback = function(key)
-        fov_toggle_key = Enum.KeyCode[key]
-    end
-})
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == fov_toggle_key then
-        fov_circle_enabled = not fov_circle_enabled
-        if fov_circle_toggle then
-            pcall(function()
-                fov_circle_toggle:Set(fov_circle_enabled)
-            end)
-        end
-        if fov_circle then
-            fov_circle.Visible = fov_circle_enabled
-        end
-    end
-end)
-fov_autoshoot_toggle = fov:Toggle({ -- autoshoot fov
-    Title = "Autoshoot FOV",
-    Desc = "Automatically shoots enemies in your FOV circle",
-    Default = false,
-    Flag = "EnableAutoshootFov",
-    Callback = function(value)
-        fov_autoshoot_enabled = value
-        if value then
-            if fov_manual_toggle then
-                fov_manual_toggle:Lock()
-            end
-        else
-            if fov_manual_toggle then
-                fov_manual_toggle:Unlock()
-            end
-        end
-    end
-})
-fov_manual_toggle = fov:Toggle({ -- fov manual shoot
-    Title = "FOV Manual Shoot",
-    Desc = "Click to shoot enemies in FOV circle",
-    Default = false,
-    Flag = "EnableManualShootToggle",
-    Callback = function(value)
-        fov_manualShoot_enabled = value
 
-        if value then
-            if fov_autoshoot_toggle then
-                fov_autoshoot_toggle:Lock()
-            end
-            start_gun_controller_loop()
-        else
-            if fov_autoshoot_toggle then
-                fov_autoshoot_toggle:Unlock()
-            end
-            stop_gun_controller_loop()
-        end
-    end
-})
-fov:Slider({ -- fov circle size
-    Title = "FOV Circle Size",
-    Step = 5,
-    Flag = "FovCircleSizeSlider",
-    Value = {
-        Min = 35,
-        Max = 300,
-        Default = 100,
-    },
-    Callback = function(value)
-        fov_radius = value
-    end
-})
-fov:Slider({ -- fov shoot cooldown
-    Title = "FOV Autoshoot Cooldown",
-    Step = 0.1,
-    Flag = "FovAutoshootCooldownSlider",
-    Value = {
-        Min = 0,
-        Max = 5,
-        Default = 2,
-    },
-    Callback = function(value)
-        fov_shoot_cooldown = value
-    end
-})
+local function makeFeatherPart(parent, name, size, color, material, transparency)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Transparency = transparency or 0
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
 
-local Visuals = window:Tab({
-    Title = "Visuals",
-    Icon = "palette",
-    Locked = false,
-})
-local LightingService = game:GetService("Lighting")
-getgenv().custom_sky = false
-getgenv().sky_color = Color3.fromRGB(150, 0, 255)
-getgenv().sky_density = 0.35
-getgenv().sky_brightness = 1
-local skyOriginals = nil
-local skyAtmosphere = nil
-local skyColorCorrection = nil
-local removedSkies = {}
-local function applySkyVisuals()
-    if not getgenv().custom_sky then return end
-    local color = getgenv().sky_color
-    if skyAtmosphere then
-        skyAtmosphere.Color = color
-        skyAtmosphere.Decay = color
-        skyAtmosphere.Density = getgenv().sky_density
-        skyAtmosphere.Haze = 3
-        skyAtmosphere.Glare = 0.4
-    end
-    if skyColorCorrection then
-        skyColorCorrection.TintColor = color
-        skyColorCorrection.Brightness = (getgenv().sky_brightness - 1) * 0.1
-        skyColorCorrection.Saturation = 0.2
-    end
-    LightingService.FogColor = color
-    LightingService.OutdoorAmbient = color
-    LightingService.Ambient = Color3.new(color.R * 0.4, color.G * 0.4, color.B * 0.4)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(1, 1, 0.38)
+	mesh.Parent = p
+
+	p.Parent = parent
+	return p
 end
-local function enableSky()
-    if not skyOriginals then
-        skyOriginals = {
-            FogColor = LightingService.FogColor,
-            OutdoorAmbient = LightingService.OutdoorAmbient,
-            Ambient = LightingService.Ambient,
-            ClockTime = LightingService.ClockTime,
-            Brightness = LightingService.Brightness,
-        }
-    end
-    removedSkies = {}
-    for _, child in ipairs(LightingService:GetChildren()) do
-        if child:IsA("Sky") then
-            child.Parent = nil
-            table.insert(removedSkies, child)
-        end
-    end
-    if not skyAtmosphere then
-        skyAtmosphere = LightingService:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-        skyAtmosphere.Parent = LightingService
-    end
-    if not skyColorCorrection then
-        skyColorCorrection = Instance.new("ColorCorrectionEffect")
-        skyColorCorrection.Name = "SelikHubSkyTint"
-        skyColorCorrection.Parent = LightingService
-    end
-    LightingService.ClockTime = 0
-    LightingService.Brightness = 2
-    applySkyVisuals()
+
+local function buildWingsForCharacter(char)
+	destroyWings()
+	if not running or not wingsEnabled or not char then return end
+
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if not torso then return end
+
+	local model = Instance.new("Model")
+	model.Name = "AngelWings_Client"
+	model.Parent = char
+	wingsModel = model
+
+	local activeCol = getEffectiveWingColor()
+	local mat = wingsGlow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	local core = makeFeatherPart(model, "WingCore", Vector3.new(0.2, 0.2, 0.2), activeCol, Enum.Material.SmoothPlastic, 1)
+
+	for _, sideInfo in ipairs({ { key = "left", dir = -1 }, { key = "right", dir = 1 } }) do
+		local dir = sideInfo.dir
+		local list = {}
+
+		for seg = 1, 3 do
+			local bone = makeFeatherPart(
+				model,
+				sideInfo.key .. "_Bone_" .. seg,
+				Vector3.new(1.22 - seg * 0.12, 0.28, 0.20),
+				activeCol,
+				mat,
+				0.02
+			)
+
+			local feathers = {}
+			local featherCount = (seg == 1) and 11 or ((seg == 2) and 12 or 13)
+
+			for i = 1, featherCount do
+				local t = (i - 1) / math.max(1, featherCount - 1)
+				local len = (1.42 + seg * 0.42) * (0.80 + 0.32 * math.sin(t * math.pi))
+				local width = (0.38 - seg * 0.02)
+
+				local primary = makeFeatherPart(
+					model,
+					sideInfo.key .. "_Prim_" .. seg .. "_" .. i,
+					Vector3.new(width, len, 0.09),
+					activeCol,
+					mat,
+					0
+				)
+				local secondary = makeFeatherPart(
+					model,
+					sideInfo.key .. "_Sec_" .. seg .. "_" .. i,
+					Vector3.new(width * 1.24, len * 0.72, 0.11),
+					activeCol,
+					mat,
+					0.03
+				)
+				local covert = makeFeatherPart(
+					model,
+					sideInfo.key .. "_Cov_" .. seg .. "_" .. i,
+					Vector3.new(width * 1.35, len * 0.46, 0.13),
+					activeCol,
+					mat,
+					0.05
+				)
+
+				table.insert(feathers, {
+					primary = primary,
+					secondary = secondary,
+					covert = covert,
+					t = t,
+					len = len,
+					width = width
+				})
+			end
+
+			table.insert(list, {
+				seg = seg,
+				bone = bone,
+				feathers = feathers
+			})
+		end
+
+		wingJoints[sideInfo.key] = {
+			dir = dir,
+			core = core,
+			segments = list
+		}
+	end
+
+	local phase = 0
+	wingsConn = RunService.RenderStepped:Connect(function(dt)
+		if not running or not wingsEnabled or not wingsModel or not wingsModel.Parent then
+			return
+		end
+
+		local curTorso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not curTorso then return end
+
+		local stepDt = math.min(dt or 0.016, 0.05)
+		local sc = math.clamp(tonumber(wingsScale) or 1.15, 1.00, 2.00)
+		local spd = math.clamp(tonumber(wingsSpeed) or 1.65, 1.00, 6.00)
+		local ampDeg = math.clamp(tonumber(wingsFlapAmp) or 22, 15, 45)
+
+		if wingsRainbow then
+			applyWingStyleInstant()
+		end
+
+		local speedMult = 1.0
+		local ampMult = 1.0
+		if hum and root then
+			local state = hum:GetState()
+			local vel = root.AssemblyLinearVelocity
+			if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+				speedMult = 1.45
+				ampMult = 1.15
+			elseif vel.Magnitude > 14 then
+				speedMult = 1.20
+				ampMult = 1.05
+			end
+		end
+
+		phase = phase + stepDt * spd * speedMult * math.pi
+
+		local baseCFrame = curTorso.CFrame * CFrame.new(0, 0.30 * sc, 1.05 * sc) * CFrame.Angles(0, math.rad(180), 0)
+		core.CFrame = baseCFrame
+		core.Transparency = 1
+
+		local fwdBackCycle = math.sin(phase) * math.rad(ampDeg * ampMult)
+
+		for _, key in ipairs({ "left", "right" }) do
+			local wData = wingJoints[key]
+			local dir = -wData.dir
+
+			local shoulderCF = baseCFrame
+				* CFrame.new(dir * 0.42 * sc, 0.16 * sc, 0.14 * sc)
+				* CFrame.Angles(
+					math.rad(12),
+					dir * (math.rad(36) + fwdBackCycle),
+					dir * math.rad(26)
+				)
+
+			local prevEndCF = shoulderCF
+
+			for _, sData in ipairs(wData.segments) do
+				local seg = sData.seg
+				local lag = (seg - 1) * 0.24
+				local segFwdBack = math.sin(phase - lag) * math.rad((ampDeg * 0.45) * ampMult)
+
+				local segLen = (1.18 - seg * 0.12) * sc
+				local jointCF = prevEndCF
+					* CFrame.new(0, 0, 0.02 * sc)
+					* CFrame.Angles(
+						math.rad(3),
+						dir * (math.rad(6) + segFwdBack),
+						dir * math.rad(-7 + seg * 1.5)
+					)
+
+				sData.bone.Size = Vector3.new(segLen * 1.08, 0.28 * sc, 0.20 * sc)
+				sData.bone.CFrame = jointCF * CFrame.new(dir * (segLen * 0.48), 0, 0)
+
+				for _, f in ipairs(sData.feathers) do
+					local t = f.t
+					local fLen = f.len * sc
+					local fW = f.width * sc * 1.32
+					local fanAngle = math.rad(-12 - t * 26 - seg * 4)
+					local featherFwdBack = math.sin(phase - lag - t * 0.18) * math.rad(4 * ampMult)
+
+					local attachCF = jointCF
+						* CFrame.new(dir * (t * segLen * 0.96), -0.03 * sc, 0.03 * sc)
+						* CFrame.Angles(0, dir * (math.rad(5) + featherFwdBack), dir * fanAngle)
+
+					f.primary.Size = Vector3.new(fW, fLen, 0.09 * sc)
+					f.primary.CFrame = attachCF * CFrame.new(0, -fLen * 0.48, 0)
+
+					f.secondary.Size = Vector3.new(fW * 1.24, fLen * 0.72, 0.11 * sc)
+					f.secondary.CFrame = attachCF * CFrame.new(0, -fLen * 0.30, -0.025 * sc)
+
+					f.covert.Size = Vector3.new(fW * 1.35, fLen * 0.46, 0.13 * sc)
+					f.covert.CFrame = attachCF * CFrame.new(0, -fLen * 0.16, -0.045 * sc)
+				end
+
+				prevEndCF = jointCF * CFrame.new(dir * (segLen * 0.92), 0, 0)
+			end
+		end
+	end)
 end
-local function disableSky()
-    if skyColorCorrection then
-        skyColorCorrection:Destroy()
-        skyColorCorrection = nil
-    end
-    if skyAtmosphere then
-        skyAtmosphere:Destroy()
-        skyAtmosphere = nil
-    end
-    for _, sky in ipairs(removedSkies) do
-        sky.Parent = LightingService
-    end
-    removedSkies = {}
-    if skyOriginals then
-        LightingService.FogColor = skyOriginals.FogColor
-        LightingService.OutdoorAmbient = skyOriginals.OutdoorAmbient
-        LightingService.Ambient = skyOriginals.Ambient
-        LightingService.ClockTime = skyOriginals.ClockTime
-        LightingService.Brightness = skyOriginals.Brightness
-    end
+
+local function refreshWings()
+	if not wingsEnabled then
+		destroyWings()
+		return
+	end
+	local char = LocalPlayer and LocalPlayer.Character
+	if char then
+		buildWingsForCharacter(char)
+	end
 end
-Visuals:Toggle({ -- custom sky
-    Title = "Custom Sky",
-    Desc = "Recolors the sky, fog and lighting, purple by default",
-    Default = false,
-    Flag = "CustomSkyToggle",
-    Callback = function(state)
-        getgenv().custom_sky = state
-        if state then
-            FeatureActivated(true)
-            pcall(enableSky)
-        else
-            FeatureActivated(false)
-            pcall(disableSky)
-        end
-    end
-})
-Visuals:Colorpicker({ -- sky color
-    Title = "Sky Color",
-    Desc = "Color of the sky, fog and ambient light",
-    Default = Color3.fromRGB(150, 0, 255),
-    Transparency = 0,
-    Locked = false,
-    Flag = "SkyColorPicker",
-    Callback = function(color)
-        getgenv().sky_color = color
-        pcall(applySkyVisuals)
-    end
-})
-Visuals:Dropdown({ -- sky presets
-    Title = "Sky Preset",
-    Desc = "Quick color presets",
-    Flag = "SkyPresetDropdown",
-    Values = { "Purple", "Pink", "Red", "Blue", "Green", "Orange", "Black" },
-    Value = "Purple",
-    Callback = function(option)
-        local presets = {
-            Purple = Color3.fromRGB(150, 0, 255),
-            Pink = Color3.fromRGB(255, 80, 200),
-            Red = Color3.fromRGB(255, 40, 40),
-            Blue = Color3.fromRGB(40, 120, 255),
-            Green = Color3.fromRGB(40, 255, 120),
-            Orange = Color3.fromRGB(255, 140, 30),
-            Black = Color3.fromRGB(20, 20, 20),
-        }
-        getgenv().sky_color = presets[option] or getgenv().sky_color
-        pcall(applySkyVisuals)
-    end
-})
-Visuals:Slider({ -- sky density
-    Title = "Sky Density",
-    Desc = "How thick the colored atmosphere looks",
-    Step = 0.05,
-    Flag = "SkyDensitySlider",
-    Value = {
-        Min = 0,
-        Max = 1,
-        Default = 0.35,
-    },
-    Callback = function(value)
-        getgenv().sky_density = value
-        pcall(applySkyVisuals)
-    end
-})
-Visuals:Slider({ -- sky brightness
-    Title = "Sky Brightness",
-    Step = 0.1,
-    Flag = "SkyBrightnessSlider",
-    Value = {
-        Min = 0,
-        Max = 5,
-        Default = 1,
-    },
-    Callback = function(value)
-        getgenv().sky_brightness = value
-        pcall(applySkyVisuals)
-    end
-})
 
-local HvH = window:Tab({
-    Title = "HvH",
-    Icon = "swords",
-    Locked = false,
-})
-getgenv().anti_ragebot = false
-getgenv().anti_ragebot_mode = "Jitter"
-getgenv().anti_ragebot_range = 5
-getgenv().anti_ragebot_pulse = 0.12
-getgenv().hitbox_shrink = false
-getgenv().anti_prediction = false
-getgenv().anti_prediction_power = 12
-getgenv().hvh_fakeduck = false
-local hvhOriginalHitbox = nil
-local function hvhRoot()
-    local character = Player.Character
-    return character and character:FindFirstChild("HumanoidRootPart")
+-- ==================== 2C. RING ====================
+local ringEnabled = false
+local ringRadius = 3.6
+local ringThickness = 0.22
+local ringSpeed = 2.4
+local ringColor = Color3.fromRGB(130, 210, 255)
+local ringNeon = true
+local ringRainbow = false
+local ringModel = nil
+local ringSegments = {}
+local ringConn = nil
+
+local function destroyRing()
+	if ringConn then
+		pcall(function() ringConn:Disconnect() end)
+		ringConn = nil
+	end
+	if ringModel then
+		pcall(function() ringModel:Destroy() end)
+		ringModel = nil
+	end
+	ringSegments = {}
 end
-local function hvhHumanoid()
-    local character = Player.Character
-    return character and character:FindFirstChild("Humanoid")
+
+local function buildRing()
+	destroyRing()
+	if not running or not ringEnabled then return end
+	local char = LocalPlayer and LocalPlayer.Character
+	local _, torso = getCharRoot(char)
+	if not torso then return end
+
+	local m = Instance.new("Model")
+	m.Name = "OasisRing_Client"
+	m.Parent = char
+	ringModel = m
+
+	local segCount = 24
+	for i = 1, segCount do
+		local p = Instance.new("Part")
+		p.Name = "RingSeg_" .. i
+		p.Color = ringRainbow and getSyncedRainbowColor(0) or ringColor
+		p.Material = ringNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.Parent = m
+		table.insert(ringSegments, {
+			part = p,
+			baseAngle = ((i - 1) / segCount) * math.pi * 2,
+		})
+	end
+
+	local spin = 0
+	ringConn = RunService.RenderStepped:Connect(function(dt)
+		if not running or not ringEnabled or not ringModel or not ringModel.Parent then return end
+		local curChar = LocalPlayer and LocalPlayer.Character
+		local _, curTorso = getCharRoot(curChar)
+		if not curTorso then return end
+
+		local stepDt = math.min(dt or 0.016, 0.05)
+		spin = spin + stepDt * (tonumber(ringSpeed) or 2.4)
+
+		local rad = math.clamp(tonumber(ringRadius) or 3.6, 1.2, 9.0)
+		local thick = math.clamp(tonumber(ringThickness) or 0.22, 0.06, 0.8)
+		local arcLen = (2 * math.pi * rad / #ringSegments) * 1.06
+		local col = ringRainbow and getSyncedRainbowColor(0) or ringColor
+		local mat = ringNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+
+		local ringBase = curTorso.CFrame * CFrame.Angles(math.rad(22), spin, math.rad(-14))
+
+		for _, seg in ipairs(ringSegments) do
+			local ang = seg.baseAngle
+			local localPos = Vector3.new(math.cos(ang) * rad, 0, math.sin(ang) * rad)
+			local worldCF = ringBase * CFrame.new(localPos) * CFrame.Angles(0, -ang, 0)
+			seg.part.Size = Vector3.new(thick, thick, arcLen)
+			seg.part.Color = col
+			seg.part.Material = mat
+			seg.part.CFrame = worldCF
+		end
+	end)
 end
-HvH:Toggle({ -- anti ragebot
-    Title = "Anti Ragebot",
-    Desc = "Desyncs where you really are so enemy ragebots and silent aim miss",
-    Default = false,
-    Flag = "AntiRagebotToggle",
-    Callback = function(state)
-        getgenv().anti_ragebot = state
-        if state then
-            FeatureActivated(true)
-            task.spawn(function()
-                while getgenv().anti_ragebot do
-                    local mode = getgenv().anti_ragebot_mode
-                    local pulse = getgenv().anti_ragebot_pulse
-                    pcall(function()
-                        if mode == "Jitter" or mode == "Both" then
-                            local range = getgenv().anti_ragebot_range
-                            local offset = Vector3.new(
-                                math.random(-range, range),
-                                0,
-                                math.random(-range, range)
-                            )
-                            local root = hvhRoot()
-                            if root then
-                                root.CFrame = root.CFrame + offset
-                                task.wait(pulse * 0.5)
-                                local back = hvhRoot()
-                                if back then
-                                    back.CFrame = back.CFrame - offset
-                                end
-                            end
-                        end
-                    end)
-                    pcall(function()
-                        if mode == "Fake Lag" or mode == "Both" then
-                            local root = hvhRoot()
-                            if root then
-                                local velocity = root.AssemblyLinearVelocity
-                                root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
-                                task.wait(pulse * 0.5)
-                                local resume = hvhRoot()
-                                if resume then
-                                    resume.AssemblyLinearVelocity = velocity
-                                end
-                            end
-                        end
-                    end)
-                    task.wait(pulse)
-                end
-            end)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
-HvH:Dropdown({ -- anti ragebot mode
-    Title = "Anti Ragebot Mode",
-    Desc = "Jitter throws your hitbox around, Fake Lag pulses your movement",
-    Flag = "AntiRagebotModeDropdown",
-    Values = { "Jitter", "Fake Lag", "Both" },
-    Value = "Jitter",
-    Callback = function(option)
-        getgenv().anti_ragebot_mode = option
-    end
-})
-HvH:Slider({ -- anti ragebot range
-    Title = "Jitter Range",
-    Desc = "How far your hitbox is thrown off, higher is more obvious",
-    Step = 1,
-    Flag = "AntiRagebotRangeSlider",
-    Value = {
-        Min = 1,
-        Max = 20,
-        Default = 5,
-    },
-    Callback = function(value)
-        getgenv().anti_ragebot_range = value
-    end
-})
-HvH:Slider({ -- anti ragebot pulse
-    Title = "Pulse Speed",
-    Desc = "Seconds between desync pulses, lower is more aggressive",
-    Step = 0.02,
-    Flag = "AntiRagebotPulseSlider",
-    Value = {
-        Min = 0.04,
-        Max = 0.5,
-        Default = 0.12,
-    },
-    Callback = function(value)
-        getgenv().anti_ragebot_pulse = value
-    end
-})
 
-HvH:Space()
-HvH:Toggle({ -- hitbox shrink
-    Title = "Hitbox Shrink",
-    Desc = "Shrinks your root hitbox so enemy hitbox expanders have less to hit",
-    Default = false,
-    Flag = "HitboxShrinkToggle",
-    Callback = function(state)
-        getgenv().hitbox_shrink = state
-        if state then
-            FeatureActivated(true)
-            task.spawn(function()
-                while getgenv().hitbox_shrink do
-                    pcall(function()
-                        local root = hvhRoot()
-                        if root then
-                            if not hvhOriginalHitbox then
-                                hvhOriginalHitbox = root.Size
-                            end
-                            local small = Vector3.new(0.5, 0.5, 0.5)
-                            if root.Size ~= small then
-                                root.Size = small
-                            end
-                        end
-                    end)
-                    task.wait(0.3)
-                end
-            end)
-        else
-            FeatureActivated(false)
-            pcall(function()
-                local root = hvhRoot()
-                if root and hvhOriginalHitbox then
-                    root.Size = hvhOriginalHitbox
-                end
-            end)
-        end
-    end
-})
+-- ==================== 2D. COMETS ====================
+local cometsEnabled = false
+local cometCount = 3
+local cometRadius = 4.4
+local cometSpeed = 3.2
+local cometTailLifetime = 0.55
+local cometSize = 0.42
+local cometColor = Color3.fromRGB(160, 220, 255)
+local cometNeon = true
+local cometRainbow = false
+local cometModel = nil
+local cometItems = {}
+local cometConn = nil
 
-HvH:Space()
-HvH:Toggle({ -- anti prediction
-    Title = "Anti Prediction",
-    Desc = "Randomizes your velocity so prediction based aimbots shoot behind you",
-    Default = false,
-    Flag = "AntiPredictionToggle",
-    Callback = function(state)
-        getgenv().anti_prediction = state
-        if state then
-            FeatureActivated(true)
-            task.spawn(function()
-                while getgenv().anti_prediction do
-                    pcall(function()
-                        local root = hvhRoot()
-                        local humanoid = hvhHumanoid()
-                        if root and humanoid and humanoid.MoveDirection.Magnitude > 0 then
-                            local power = getgenv().anti_prediction_power
-                            local velocity = root.AssemblyLinearVelocity
-                            root.AssemblyLinearVelocity = Vector3.new(
-                                velocity.X + math.random(-power, power),
-                                velocity.Y,
-                                velocity.Z + math.random(-power, power)
-                            )
-                        end
-                    end)
-                    task.wait(0.1)
-                end
-            end)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
-HvH:Slider({ -- anti prediction power
-    Title = "Anti Prediction Power",
-    Desc = "How hard your velocity is randomized",
-    Step = 1,
-    Flag = "AntiPredictionPowerSlider",
-    Value = {
-        Min = 1,
-        Max = 40,
-        Default = 12,
-    },
-    Callback = function(value)
-        getgenv().anti_prediction_power = value
-    end
-})
+local function destroyComets()
+	if cometConn then
+		pcall(function() cometConn:Disconnect() end)
+		cometConn = nil
+	end
+	if cometModel then
+		pcall(function() cometModel:Destroy() end)
+		cometModel = nil
+	end
+	cometItems = {}
+end
 
-HvH:Space()
-HvH:Toggle({ -- fake duck
-    Title = "Fake Duck",
-    Desc = "Keeps your character low and twitching so enemy aim lands above you",
-    Default = false,
-    Flag = "FakeDuckToggle",
-    Callback = function(state)
-        getgenv().hvh_fakeduck = state
-        if state then
-            FeatureActivated(true)
-            task.spawn(function()
-                while getgenv().hvh_fakeduck do
-                    pcall(function()
-                        local humanoid = hvhHumanoid()
-                        local root = hvhRoot()
-                        if humanoid and root then
-                            humanoid.HipHeight = -0.6
-                            root.CFrame = root.CFrame * CFrame.new(0, math.random(-1, 1) * 0.35, 0)
-                        end
-                    end)
-                    task.wait(0.08)
-                end
-                pcall(function()
-                    local humanoid = hvhHumanoid()
-                    if humanoid then
-                        humanoid.HipHeight = 0
-                    end
-                end)
-            end)
-        else
-            FeatureActivated(false)
-        end
-    end
-})
+local function buildComets()
+	destroyComets()
+	if not running or not cometsEnabled then return end
+	local char = LocalPlayer and LocalPlayer.Character
+	local root = getCharRoot(char)
+	if not root then return end
 
-local Misc = window:Tab({
-    Title = "Misc",
-    Icon = "folder",
-    Locked = false,
-})
-getgenv().original_speed = 16
-getgenv().speed_enabled = false
-getgenv().current_speed = 16
-getgenv().remove_gun_cooldown = false
-Misc:Toggle({ -- auto spin
-    Title = "Auto Spin",
-    Desc = "Auto spins for you when not in match",
-    Default = false,
-    Callback = function(state)
-        getgenv().autoSpin = state
-        task.spawn(function()
-            while getgenv().autoSpin do
-                if not Player:GetAttribute("Match") then
-                    local SpinnerService = require(game:GetService("ReplicatedStorage").Dailies.SpinnerService)
-                    SpinnerService.Spin()
-                end
-                task.wait(0.1)
-            end
-        end)
-    end,
-})
-getgenv().spinbot = false
-getgenv().spinbot_speed = 20
-local spinbotLoop = nil
-Misc:Toggle({ -- spinbot
-    Title = "Spinbot",
-    Desc = "Constantly spins your character to throw off enemy aim",
-    Default = false,
-    Flag = "SpinbotToggle",
-    Callback = function(state)
-        getgenv().spinbot = state
-        if state then
-            FeatureActivated(true)
-            if spinbotLoop then spinbotLoop:Disconnect() end
-            spinbotLoop = RunService.Heartbeat:Connect(function(delta)
-                if not getgenv().spinbot then
-                    spinbotLoop:Disconnect()
-                    spinbotLoop = nil
-                    return
-                end
-                local character = Player.Character
-                local root = character and character:FindFirstChild("HumanoidRootPart")
-                if root then
-                    root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(getgenv().spinbot_speed * delta * 60), 0)
-                end
-            end)
-        else
-            FeatureActivated(false)
-            if spinbotLoop then
-                spinbotLoop:Disconnect()
-                spinbotLoop = nil
-            end
-        end
-    end,
-})
-Misc:Slider({ -- spinbot speed
-    Title = "Spinbot Speed",
-    Step = 1,
-    Flag = "SpinbotSpeedSlider",
-    Value = {
-        Min = 1,
-        Max = 90,
-        Default = 20,
-    },
-    Callback = function(value)
-        getgenv().spinbot_speed = value
-    end
-})
+	local m = Instance.new("Model")
+	m.Name = "OasisComets_Client"
+	m.Parent = char
+	cometModel = m
+
+	local cnt = math.clamp(math.floor(tonumber(cometCount) or 3), 1, 8)
+	local sz = math.clamp(tonumber(cometSize) or 0.42, 0.15, 1.2)
+	local col = cometRainbow and getSyncedRainbowColor(0) or cometColor
+
+	for i = 1, cnt do
+		local head = Instance.new("Part")
+		head.Name = "CometHead_" .. i
+		head.Shape = Enum.PartType.Ball
+		head.Size = Vector3.new(sz, sz, sz)
+		head.Color = col
+		head.Material = cometNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		head.Anchored = true
+		head.CanCollide = false
+		head.CanTouch = false
+		head.CanQuery = false
+		head.CastShadow = false
+		head.Parent = m
+
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, sz * 0.45, 0)
+		a0.Parent = head
+
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -sz * 0.45, 0)
+		a1.Parent = head
+
+		local tr = Instance.new("Trail")
+		tr.Name = "CometRibbon_" .. i
+		tr.Attachment0 = a0
+		tr.Attachment1 = a1
+		tr.Lifetime = math.clamp(tonumber(cometTailLifetime) or 0.55, 0.15, 2.0)
+		tr.MinLength = 0.02
+		tr.FaceCamera = true
+		tr.LightEmission = cometNeon and 1 or 0
+		tr.Color = ColorSequence.new(col)
+		tr.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		tr.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.45),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		tr.Parent = head
+
+		local angleTiltX = math.rad(((i - 1) * 47) % 140 - 70)
+		local angleTiltZ = math.rad(((i - 1) * 63) % 140 - 70)
+
+		table.insert(cometItems, {
+			head = head,
+			a0 = a0,
+			a1 = a1,
+			trail = tr,
+			phase = ((i - 1) / cnt) * math.pi * 2,
+			orbitTilt = CFrame.Angles(angleTiltX, 0, angleTiltZ),
+		})
+	end
+
+	local tAcc = 0
+	cometConn = RunService.RenderStepped:Connect(function(dt)
+		if not running or not cometsEnabled or not cometModel or not cometModel.Parent then return end
+		local curChar = LocalPlayer and LocalPlayer.Character
+		local curRoot = getCharRoot(curChar)
+		if not curRoot then return end
+
+		local stepDt = math.min(dt or 0.016, 0.05)
+		tAcc = tAcc + stepDt * (tonumber(cometSpeed) or 3.2)
+
+		local rad = math.clamp(tonumber(cometRadius) or 4.4, 1.5, 10.0)
+		local life = math.clamp(tonumber(cometTailLifetime) or 0.55, 0.15, 2.0)
+		local curSize = math.clamp(tonumber(cometSize) or 0.42, 0.15, 1.2)
+		local activeCol = cometRainbow and getSyncedRainbowColor(0) or cometColor
+		local mat = cometNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		local center = curRoot.Position
+
+		for _, c in ipairs(cometItems) do
+			local ang = tAcc + c.phase
+			local localOrbit = Vector3.new(math.cos(ang) * rad, 0, math.sin(ang) * rad)
+			local rotatedOffset = c.orbitTilt:VectorToWorldSpace(localOrbit)
+			local pos = center + rotatedOffset
+
+			c.head.Size = Vector3.new(curSize, curSize, curSize)
+			c.head.Color = activeCol
+			c.head.Material = mat
+			c.head.CFrame = CFrame.new(pos)
+
+			c.a0.Position = Vector3.new(0, curSize * 0.45, 0)
+			c.a1.Position = Vector3.new(0, -curSize * 0.45, 0)
+			c.trail.Lifetime = life
+			c.trail.LightEmission = cometNeon and 1 or 0
+			c.trail.Color = ColorSequence.new(activeCol)
+		end
+	end)
+end
+
+-- ==================== 2E. CUSTOM TRAIL ====================
+local trailEnabled = false
+local trailMode = "Follow"
+local trailLifetime = 0.85
+local trailWidth = 1.20
+local trailTransparency = 0.10
+local trailTaper = true
+local trailColor = Color3.fromRGB(120, 200, 255)
+local trailNeon = true
+local trailRainbow = false
+local trailContainer = nil
+local trailEntries = {}
+local trailConn = nil
+
+local function destroyTrail()
+	if trailConn then
+		pcall(function() trailConn:Disconnect() end)
+		trailConn = nil
+	end
+	if trailContainer then
+		pcall(function() trailContainer:Destroy() end)
+		trailContainer = nil
+	end
+	trailEntries = {}
+end
+
+local function createTrailUnit(parent, name, halfW)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Parent = parent
+
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, halfW, 0)
+	a0.Parent = p
+
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -halfW, 0)
+	a1.Parent = p
+
+	local tr = Instance.new("Trail")
+	tr.Attachment0 = a0
+	tr.Attachment1 = a1
+	tr.Lifetime = math.clamp(tonumber(trailLifetime) or 0.85, 0.1, 4.0)
+	tr.MinLength = 0.03
+	tr.FaceCamera = true
+	tr.LightEmission = trailNeon and 0.9 or 0
+	tr.Parent = p
+
+	return {
+		part = p,
+		a0 = a0,
+		a1 = a1,
+		trail = tr,
+	}
+end
+
+local function buildTrail()
+	destroyTrail()
+	if not running or not trailEnabled then return end
+	local char = LocalPlayer and LocalPlayer.Character
+	local root = getCharRoot(char)
+	if not root then return end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "OasisTrailContainer"
+	folder.Parent = char
+	trailContainer = folder
+
+	local halfW = math.clamp(tonumber(trailWidth) or 1.20, 0.1, 5.0) * 0.5
+	local count = (trailMode == "Feet Dual" or trailMode == "Hands Dual") and 2 or 1
+	for i = 1, count do
+		table.insert(trailEntries, createTrailUnit(folder, "TrailNode_" .. i, halfW))
+	end
+
+	trailConn = RunService.RenderStepped:Connect(function()
+		if not running or not trailEnabled or not trailContainer or #trailEntries == 0 then return end
+		local curChar = LocalPlayer and LocalPlayer.Character
+		local curRoot, curTorso = getCharRoot(curChar)
+		if not curRoot then return end
+
+		local halfSpan = math.clamp(tonumber(trailWidth) or 1.20, 0.1, 5.0) * 0.5
+		local life = math.clamp(tonumber(trailLifetime) or 0.85, 0.1, 4.0)
+		local baseTrans = math.clamp(tonumber(trailTransparency) or 0.10, 0, 0.95)
+		local activeCol = trailRainbow and getSyncedRainbowColor(0) or trailColor
+
+		local widthSeq = trailTaper
+			and NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.65, 0.45),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			or NumberSequence.new(1)
+
+		local transSeq = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, baseTrans),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+
+		for _, entry in ipairs(trailEntries) do
+			entry.trail.Lifetime = life
+			entry.trail.LightEmission = trailNeon and 0.9 or 0
+			entry.trail.Color = ColorSequence.new(activeCol)
+			entry.trail.Transparency = transSeq
+			entry.trail.WidthScale = widthSeq
+		end
+
+		if trailMode == "Ground" then
+			local e = trailEntries[1]
+			e.part.CFrame = CFrame.new(curRoot.Position - Vector3.new(0, 2.75, 0))
+			e.a0.Position = Vector3.new(-halfSpan, 0, 0)
+			e.a1.Position = Vector3.new(halfSpan, 0, 0)
+		elseif trailMode == "Spine" then
+			local e = trailEntries[1]
+			e.part.CFrame = CFrame.new((curTorso or curRoot).Position)
+			e.a0.Position = Vector3.new(0, halfSpan, 0)
+			e.a1.Position = Vector3.new(0, -halfSpan, 0)
+		elseif trailMode == "Feet Dual" then
+			local lFoot = curChar:FindFirstChild("LeftFoot") or curChar:FindFirstChild("Left Leg") or curRoot
+			local rFoot = curChar:FindFirstChild("RightFoot") or curChar:FindFirstChild("Right Leg") or curRoot
+			if trailEntries[1] then
+				trailEntries[1].part.CFrame = lFoot.CFrame
+				trailEntries[1].a0.Position = Vector3.new(-halfSpan * 0.4, 0, 0)
+				trailEntries[1].a1.Position = Vector3.new(halfSpan * 0.4, 0, 0)
+			end
+			if trailEntries[2] then
+				trailEntries[2].part.CFrame = rFoot.CFrame
+				trailEntries[2].a0.Position = Vector3.new(-halfSpan * 0.4, 0, 0)
+				trailEntries[2].a1.Position = Vector3.new(halfSpan * 0.4, 0, 0)
+			end
+		elseif trailMode == "Hands Dual" then
+			local lHand = curChar:FindFirstChild("LeftHand") or curChar:FindFirstChild("Left Arm") or curRoot
+			local rHand = curChar:FindFirstChild("RightHand") or curChar:FindFirstChild("Right Arm") or curRoot
+			if trailEntries[1] then
+				trailEntries[1].part.CFrame = lHand.CFrame
+				trailEntries[1].a0.Position = Vector3.new(0, halfSpan * 0.45, 0)
+				trailEntries[1].a1.Position = Vector3.new(0, -halfSpan * 0.45, 0)
+			end
+			if trailEntries[2] then
+				trailEntries[2].part.CFrame = rHand.CFrame
+				trailEntries[2].a0.Position = Vector3.new(0, halfSpan * 0.45, 0)
+				trailEntries[2].a1.Position = Vector3.new(0, -halfSpan * 0.45, 0)
+			end
+		else
+			local e = trailEntries[1]
+			e.part.CFrame = curRoot.CFrame
+			e.a0.Position = Vector3.new(0, halfSpan, 0.35)
+			e.a1.Position = Vector3.new(0, -halfSpan, -0.35)
+		end
+	end)
+end
+
+-- ==================== 2F. SPINBOT (КРУТИЛКА) ====================
+local spinEnabled = false
+local spinSpeed = 35
+local spinMode = "Horizontal"
+local spinConn = nil
+local spinAngle = 0
+
+local function stopSpinbot()
+	if spinConn then
+		pcall(function() spinConn:Disconnect() end)
+		spinConn = nil
+	end
+	local char = LocalPlayer and LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function() hum.AutoRotate = true end)
+	end
+end
+
+local function startSpinbot()
+	stopSpinbot()
+	if not running or not spinEnabled then return end
+	spinAngle = 0
+	spinConn = RunService.RenderStepped:Connect(function(dt)
+		if not running or not spinEnabled then
+			stopSpinbot()
+			return
+		end
+		local char = LocalPlayer and LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not (hum and root) then return end
+
+		hum.AutoRotate = false
+		local stepDt = math.min(dt or 0.016, 0.05)
+		local spd = math.clamp(tonumber(spinSpeed) or 35, 1, 120)
+		spinAngle = (spinAngle + stepDt * spd) % (math.pi * 2)
+
+		local pos = root.Position
+		if spinMode == "Full 3D" then
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(spinAngle * 0.7, spinAngle, spinAngle * 0.4)
+		elseif spinMode == "Jitter" then
+			local jit = ((math.floor(spinAngle * 10) % 2 == 0) and 1 or -1) * math.rad(135)
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle + jit, 0)
+		else
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
+		end
+	end)
+end
+
+-- ==================== 2G. FREECAM ====================
+local freecamEnabled = false
+local freecamSpeed = 48
+local freecamSens = 0.25
+local freecamSmooth = 0.18
+local freecamFov = 70
+local freecamKey = Enum.KeyCode.F
+local freecamConn = nil
+local freecamPos = Vector3.zero
+local freecamYaw = 0
+local freecamPitch = 0
+local freecamSavedType = nil
+local freecamSavedSubject = nil
+local freecamSavedFov = nil
+local freecamSavedWalk = nil
+local freecamSavedJump = nil
+
+local function stopFreecam()
+	if freecamConn then
+		pcall(function() freecamConn:Disconnect() end)
+		freecamConn = nil
+	end
+	local cam = workspace.CurrentCamera
+	if cam then
+		pcall(function()
+			cam.CameraType = freecamSavedType or Enum.CameraType.Custom
+			if freecamSavedSubject then
+				cam.CameraSubject = freecamSavedSubject
+			end
+			if freecamSavedFov then
+				cam.FieldOfView = freecamSavedFov
+			end
+		end)
+	end
+	pcall(function()
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end)
+	local char = LocalPlayer and LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		pcall(function()
+			if freecamSavedWalk then hum.WalkSpeed = freecamSavedWalk end
+			if freecamSavedJump then hum.JumpPower = freecamSavedJump end
+		end)
+	end
+	freecamSavedType = nil
+	freecamSavedSubject = nil
+	freecamSavedFov = nil
+	freecamSavedWalk = nil
+	freecamSavedJump = nil
+end
+
+local function startFreecam()
+	stopFreecam()
+	if not running or not freecamEnabled then return end
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+
+	freecamSavedType = cam.CameraType
+	freecamSavedSubject = cam.CameraSubject
+	freecamSavedFov = cam.FieldOfView
+
+	local char = LocalPlayer and LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		freecamSavedWalk = hum.WalkSpeed
+		freecamSavedJump = hum.JumpPower
+		hum.WalkSpeed = 0
+		hum.JumpPower = 0
+	end
+
+	freecamPos = cam.CFrame.Position
+	local rx, ry, _ = cam.CFrame:ToEulerAnglesYXZ()
+	freecamPitch = rx
+	freecamYaw = ry
+	cam.CameraType = Enum.CameraType.Scriptable
+
+	freecamConn = RunService.RenderStepped:Connect(function(dt)
+		if not running or not freecamEnabled then
+			stopFreecam()
+			return
+		end
+		local curCam = workspace.CurrentCamera
+		if not curCam then return end
+
+		local stepDt = math.min(dt or 0.016, 0.05)
+		curCam.CameraType = Enum.CameraType.Scriptable
+		curCam.FieldOfView = math.clamp(tonumber(freecamFov) or 70, 30, 120)
+
+		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			local delta = UserInputService:GetMouseDelta()
+			local sens = (tonumber(freecamSens) or 0.25) * 0.012
+			freecamYaw = freecamYaw - delta.X * sens
+			freecamPitch = math.clamp(freecamPitch - delta.Y * sens, -math.rad(88), math.rad(88))
+		else
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+
+		local rotCF = CFrame.fromEulerAnglesYXZ(freecamPitch, freecamYaw, 0)
+		local moveVec = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveVec += rotCF.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveVec -= rotCF.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveVec += rotCF.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveVec -= rotCF.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.E) or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+			moveVec += Vector3.new(0, 1, 0)
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+			moveVec -= Vector3.new(0, 1, 0)
+		end
+
+		local speedMult = 1
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+			speedMult = 2.5
+		elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+			speedMult = 0.35
+		end
+
+		if moveVec.Magnitude > 0 then
+			freecamPos += moveVec.Unit * ((tonumber(freecamSpeed) or 48) * speedMult * stepDt)
+		end
+
+		local targetCF = CFrame.new(freecamPos) * rotCF
+		local alpha = math.clamp(1 - math.pow(math.clamp(tonumber(freecamSmooth) or 0.18, 0.01, 0.95), stepDt * 60), 0.05, 1)
+		curCam.CFrame = curCam.CFrame:Lerp(targetCF, alpha)
+	end)
+end
+
+-- ==================== 2H. BUNNY HOP ====================
 getgenv().bhop = false
 getgenv().bhop_gain = 4
 getgenv().bhop_maxspeed = 90
 getgenv().bhop_autostrafe = true
+
 local bhopConnections = {}
 local bhopSpeed = 16
 local bhopBaseWalkSpeed = 16
 local bhopDirection = nil
+
 local function bhopParts()
-    local character = Player.Character
-    if not character then return nil, nil end
-    return character:FindFirstChild("Humanoid"), character:FindFirstChild("HumanoidRootPart")
+	local character = LocalPlayer and LocalPlayer.Character
+	if not character then return nil, nil end
+	return character:FindFirstChildOfClass("Humanoid"), character:FindFirstChild("HumanoidRootPart")
 end
+
 local function stopBhop()
-    for _, connection in ipairs(bhopConnections) do
-        connection:Disconnect()
-    end
-    bhopConnections = {}
-    bhopDirection = nil
-    local humanoid = bhopParts()
-    if humanoid then
-        humanoid.WalkSpeed = getgenv().speed_enabled and getgenv().current_speed or bhopBaseWalkSpeed
-    end
-    bhopSpeed = bhopBaseWalkSpeed
+	for _, connection in ipairs(bhopConnections) do
+		pcall(function() connection:Disconnect() end)
+	end
+	bhopConnections = {}
+	bhopDirection = nil
+	local humanoid = bhopParts()
+	if humanoid then
+		humanoid.WalkSpeed = bhopBaseWalkSpeed
+	end
+	bhopSpeed = bhopBaseWalkSpeed
 end
+
 local function startBhop()
-    stopBhop()
-    local humanoid = bhopParts()
-    bhopBaseWalkSpeed = (humanoid and humanoid.WalkSpeed) or 16
-    bhopSpeed = bhopBaseWalkSpeed
-    table.insert(bhopConnections, RunService.RenderStepped:Connect(function(dt)
-        if not getgenv().bhop then
-            stopBhop()
-            return
-        end
-        local humanoid, root = bhopParts()
-        if not (humanoid and root) then return end
-        local holding = UserInputService:IsKeyDown(Enum.KeyCode.Space)
-        if not holding then
-            bhopDirection = nil
-            bhopSpeed = bhopBaseWalkSpeed
-            local target = getgenv().speed_enabled and getgenv().current_speed or bhopBaseWalkSpeed
-            if humanoid.WalkSpeed ~= target then
-                humanoid.WalkSpeed = target
-            end
-            return
-        end
+	stopBhop()
+	local humanoid = bhopParts()
+	bhopBaseWalkSpeed = (humanoid and humanoid.WalkSpeed) or 16
+	bhopSpeed = bhopBaseWalkSpeed
 
-        local state = humanoid:GetState()
-        local grounded = state == Enum.HumanoidStateType.Running
-            or state == Enum.HumanoidStateType.RunningNoPhysics
-            or state == Enum.HumanoidStateType.Landed
-            or state == Enum.HumanoidStateType.Climbing
+	table.insert(bhopConnections, RunService.RenderStepped:Connect(function(dt)
+		if not running or not getgenv().bhop then
+			stopBhop()
+			return
+		end
+		local hum, root = bhopParts()
+		if not (hum and root) then return end
 
-        if grounded then
-            bhopSpeed = math.min(bhopSpeed + getgenv().bhop_gain, getgenv().bhop_maxspeed)
-            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
+		local holding = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+		if not holding then
+			bhopDirection = nil
+			bhopSpeed = bhopBaseWalkSpeed
+			if hum.WalkSpeed ~= bhopBaseWalkSpeed then
+				hum.WalkSpeed = bhopBaseWalkSpeed
+			end
+			return
+		end
 
-        if humanoid.WalkSpeed ~= bhopSpeed then
-            humanoid.WalkSpeed = bhopSpeed
-        end
+		local state = hum:GetState()
+		local grounded = state == Enum.HumanoidStateType.Running
+			or state == Enum.HumanoidStateType.RunningNoPhysics
+			or state == Enum.HumanoidStateType.Landed
+			or state == Enum.HumanoidStateType.Climbing
 
-        local move = humanoid.MoveDirection
-        if move.Magnitude > 0 then
-            if bhopDirection then
-                local blend = math.clamp(dt * (getgenv().bhop_autostrafe and 9 or 20), 0, 1)
-                bhopDirection = (bhopDirection + (move.Unit - bhopDirection) * blend)
-                if bhopDirection.Magnitude > 0 then
-                    bhopDirection = bhopDirection.Unit
-                end
-            else
-                bhopDirection = move.Unit
-            end
-        end
+		if grounded then
+			bhopSpeed = math.min(bhopSpeed + getgenv().bhop_gain, getgenv().bhop_maxspeed)
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
 
-        if bhopDirection and not grounded then
-            local velocity = root.AssemblyLinearVelocity
-            local target = bhopDirection * bhopSpeed
-            root.AssemblyLinearVelocity = Vector3.new(
-                velocity.X + (target.X - velocity.X) * math.clamp(dt * 12, 0, 1),
-                velocity.Y,
-                velocity.Z + (target.Z - velocity.Z) * math.clamp(dt * 12, 0, 1)
-            )
-        end
-    end))
-    table.insert(bhopConnections, Player.CharacterAdded:Connect(function(character)
-        character:WaitForChild("Humanoid")
-        bhopSpeed = bhopBaseWalkSpeed
-        bhopDirection = nil
-    end))
+		if hum.WalkSpeed ~= bhopSpeed then
+			hum.WalkSpeed = bhopSpeed
+		end
+
+		local move = hum.MoveDirection
+		if move.Magnitude > 0 then
+			if bhopDirection then
+				local blend = math.clamp(dt * (getgenv().bhop_autostrafe and 9 or 20), 0, 1)
+				bhopDirection = (bhopDirection + (move.Unit - bhopDirection) * blend)
+				if bhopDirection.Magnitude > 0 then
+					bhopDirection = bhopDirection.Unit
+				end
+			else
+				bhopDirection = move.Unit
+			end
+		end
+
+		if bhopDirection and not grounded then
+			local velocity = root.AssemblyLinearVelocity
+			local target = bhopDirection * bhopSpeed
+			root.AssemblyLinearVelocity = Vector3.new(
+				velocity.X + (target.X - velocity.X) * math.clamp(dt * 12, 0, 1),
+				velocity.Y,
+				velocity.Z + (target.Z - velocity.Z) * math.clamp(dt * 12, 0, 1)
+			)
+		end
+	end))
 end
-Misc:Toggle({ -- bhop
-    Title = "Bhop",
-    Desc = "CS style bunny hop, hold space to keep hopping and keep your speed",
-    Default = false,
-    Flag = "BhopToggle",
-    Callback = function(state)
-        getgenv().bhop = state
-        if state then
-            FeatureActivated(true)
-            startBhop()
-        else
-            FeatureActivated(false)
-            stopBhop()
-        end
-    end,
-})
-Misc:Toggle({ -- bhop smooth strafe
-    Title = "Bhop Smooth Strafe",
-    Desc = "Eases your direction changes in the air instead of snapping",
-    Default = true,
-    Flag = "BhopAutoStrafeToggle",
-    Callback = function(state)
-        getgenv().bhop_autostrafe = state
-    end,
-})
-Misc:Slider({ -- bhop speed gain
-    Title = "Bhop Speed Gain",
-    Desc = "Speed added per hop",
-    Step = 1,
-    Flag = "BhopGainSlider",
-    Value = {
-        Min = 0,
-        Max = 30,
-        Default = 4,
-    },
-    Callback = function(value)
-        getgenv().bhop_gain = value
-    end
-})
-Misc:Slider({ -- bhop max speed
-    Title = "Bhop Max Speed",
-    Desc = "Speed cap while bunny hopping",
-    Step = 5,
-    Flag = "BhopMaxSpeedSlider",
-    Value = {
-        Min = 20,
-        Max = 300,
-        Default = 90,
-    },
-    Callback = function(value)
-        getgenv().bhop_maxspeed = value
-    end
-})
-Misc:Toggle({ -- noclip
-    Title = "Noclip",
-    Desc = "Allows you to walk through walls",
-    Default = false,
-    Callback = function(state)
-        getgenv().noclip = state
-        if state then
-            FeatureActivated(true)
-            local noclipLoop
-            noclipLoop = game:GetService("RunService").Stepped:Connect(function()
-                if not getgenv().noclip then
-                    noclipLoop:Disconnect()
-                    return
-                end
-                local char = Player.Character
-                if char then
-                    for _, part in ipairs(char:GetDescendants()) do
-                        if part:IsA("BasePart") then
-                            part.CanCollide = false
-                        end
-                    end
-                end
-            end)
-        else
-            FeatureActivated(false)
-        end
-    end,
-})
-Misc:Toggle({ -- speed toggle
-    Title = "Enable Speed Changer",
-    Desc = "Changes your walk speed",
-    Icon = "check",
-    Default = false,
-    Flag = "SpeedChangerToggle",
-    Callback = function(Value)
-        getgenv().speed_enabled = Value
-        if Value then
-            task.spawn(function()
-                while getgenv().speed_enabled do
-                    local character = Player.Character
-                    local humanoid = character and character:FindFirstChild("Humanoid")
-                    if humanoid and humanoid.WalkSpeed ~= getgenv().current_speed then
-                        humanoid.WalkSpeed = getgenv().current_speed
-                    end
-                    task.wait(0.1)
-                end
-            end)
-        else
-            local character = Player.Character
-            local humanoid = character and character:FindFirstChild("Humanoid")
-            if humanoid then
-                humanoid.WalkSpeed = getgenv().original_speed
-            end
-        end
-    end
-})
-Misc:Slider({ -- speed slider
-    Title = "Walk Speed",
-    Step = 1,
-    Value = {
-        Min = 16,
-        Max = 200,
-        Default = 16,
-    },
-    Flag = "SpeedChangerSlider",
-    Callback = function(speed)
-        getgenv().current_speed = speed
-        if getgenv().speed_enabled then
-            local character = Player.Character
-            local humanoid = character and character:FindFirstChild("Humanoid")
-            if humanoid then
-                humanoid.WalkSpeed = speed
-            end
-        end
-    end
-})
-Player.CharacterAdded:Connect(function(character)
-    task.wait(0.2)
-    if getgenv().speed_enabled then
-        local humanoid = character:WaitForChild("Humanoid")
-        humanoid.WalkSpeed = getgenv().current_speed
-    end
+
+if LocalPlayer then
+	charAddedConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
+		task.wait(0.35)
+		if not running then return end
+		if wingsEnabled then buildWingsForCharacter(newChar) end
+		if ringEnabled then buildRing() end
+		if cometsEnabled then buildComets() end
+		if trailEnabled then buildTrail() end
+		if spinEnabled then startSpinbot() end
+		bhopSpeed = bhopBaseWalkSpeed
+		bhopDirection = nil
+	end)
+end
+
+-- ==================== 3. REAL SKYBOX ====================
+local skyEnabled = false
+local skyPreset = "Night"
+local skyTintColor = Color3.fromRGB(140, 180, 255)
+local skyRainbow = false
+local skyShowStars = true
+local customSkyObj = nil
+local skyTintCC = nil
+local skyRainbowConn = nil
+local savedOriginalSkies = {}
+local savedLighting = nil
+
+local SKY_PRESETS = {
+	Night = {
+		Bk = "rbxassetid://159454299",
+		Dn = "rbxassetid://159454296",
+		Ft = "rbxassetid://159454293",
+		Lf = "rbxassetid://159454286",
+		Rt = "rbxassetid://159454300",
+		Up = "rbxassetid://159454288"
+	},
+	Purple = {
+		Bk = "rbxassetid://570557514",
+		Dn = "rbxassetid://570557775",
+		Ft = "rbxassetid://570557559",
+		Lf = "rbxassetid://570557620",
+		Rt = "rbxassetid://570557672",
+		Up = "rbxassetid://570557727"
+	},
+	Sunset = {
+		Bk = "rbxassetid://600830446",
+		Dn = "rbxassetid://600831635",
+		Ft = "rbxassetid://600832720",
+		Lf = "rbxassetid://600886090",
+		Rt = "rbxassetid://600833862",
+		Up = "rbxassetid://600835177"
+	},
+	Space = {
+		Bk = "rbxassetid://166509999",
+		Dn = "rbxassetid://166510057",
+		Ft = "rbxassetid://166510114",
+		Lf = "rbxassetid://166510131",
+		Rt = "rbxassetid://166510164",
+		Up = "rbxassetid://166510199"
+	}
+}
+
+local function stopSkyRainbowLoop()
+	if skyRainbowConn then
+		pcall(function() skyRainbowConn:Disconnect() end)
+		skyRainbowConn = nil
+	end
+end
+
+local function getEffectiveSkyColor()
+	if skyRainbow then
+		return globalRainbowSync and getSyncedRainbowColor(0) or Color3.fromHSV(sharedRainbowHue % 1, 0.85, 1)
+	end
+	return skyTintColor
+end
+
+local function applySkyTint(col)
+	pcall(function()
+		Lighting.ColorShift_Top = col
+		Lighting.OutdoorAmbient = col:Lerp(Color3.fromRGB(130, 130, 130), 0.55)
+		if skyTintCC and skyTintCC.Parent then
+			skyTintCC.TintColor = col:Lerp(Color3.fromRGB(255, 255, 255), 0.55)
+			skyTintCC.Saturation = 0.08
+		end
+	end)
+end
+
+local function restoreSkybox()
+	stopSkyRainbowLoop()
+	if customSkyObj then
+		pcall(function() customSkyObj:Destroy() end)
+		customSkyObj = nil
+	end
+	if skyTintCC then
+		pcall(function() skyTintCC:Destroy() end)
+		skyTintCC = nil
+	end
+	for _, info in ipairs(savedOriginalSkies) do
+		if info.obj and info.parent then
+			pcall(function() info.obj.Parent = info.parent end)
+		end
+	end
+	savedOriginalSkies = {}
+
+	if savedLighting then
+		pcall(function()
+			Lighting.Ambient = savedLighting.Ambient
+			Lighting.OutdoorAmbient = savedLighting.OutdoorAmbient
+			Lighting.ColorShift_Top = savedLighting.ColorShift_Top
+		end)
+		savedLighting = nil
+	end
+end
+
+local function applySkybox()
+	if not running or not skyEnabled then
+		restoreSkybox()
+		return
+	end
+
+	pcall(function()
+		if not savedLighting then
+			savedLighting = {
+				Ambient = Lighting.Ambient,
+				OutdoorAmbient = Lighting.OutdoorAmbient,
+				ColorShift_Top = Lighting.ColorShift_Top
+			}
+		end
+
+		for _, child in ipairs(Lighting:GetChildren()) do
+			if child:IsA("Sky") and child.Name ~= "ObsidianCustomSky" then
+				table.insert(savedOriginalSkies, { obj = child, parent = Lighting })
+				child.Parent = nil
+			end
+		end
+
+		if not customSkyObj or not customSkyObj.Parent then
+			customSkyObj = Instance.new("Sky")
+			customSkyObj.Name = "ObsidianCustomSky"
+			customSkyObj.Parent = Lighting
+		end
+
+		local tex = SKY_PRESETS[skyPreset] or SKY_PRESETS.Night
+		customSkyObj.SkyboxBk = tex.Bk
+		customSkyObj.SkyboxDn = tex.Dn
+		customSkyObj.SkyboxFt = tex.Ft
+		customSkyObj.SkyboxLf = tex.Lf
+		customSkyObj.SkyboxRt = tex.Rt
+		customSkyObj.SkyboxUp = tex.Up
+		customSkyObj.StarCount = skyShowStars and 3000 or 0
+		customSkyObj.CelestialBodiesShown = skyShowStars
+
+		if not skyTintCC or not skyTintCC.Parent then
+			skyTintCC = Instance.new("ColorCorrectionEffect")
+			skyTintCC.Name = "OasisSkyTintCC"
+			skyTintCC.Parent = Lighting
+		end
+
+		applySkyTint(getEffectiveSkyColor())
+	end)
+
+	if skyRainbow and not skyRainbowConn then
+		skyRainbowConn = RunService.RenderStepped:Connect(function()
+			if not running or not skyEnabled or not skyRainbow then
+				stopSkyRainbowLoop()
+				return
+			end
+			applySkyTint(getEffectiveSkyColor())
+		end)
+	elseif not skyRainbow and skyRainbowConn then
+		stopSkyRainbowLoop()
+	end
+end
+
+-- ==================== 4. DISPLAY OVERLAY ====================
+local overlayEnabled = false
+local overlayRainbow = false
+local overlayColor = Color3.fromRGB(255, 190, 220)
+local overlayTransparency = 0.78
+local overlayGui = nil
+local overlayFrame = nil
+local overlayConn = nil
+
+local function destroyOverlay()
+	if overlayConn then
+		pcall(function() overlayConn:Disconnect() end)
+		overlayConn = nil
+	end
+	if overlayGui then
+		pcall(function() overlayGui:Destroy() end)
+		overlayGui = nil
+	end
+	overlayFrame = nil
+end
+
+local function ensureOverlayFrame()
+	if overlayGui and overlayGui.Parent and overlayFrame and overlayFrame.Parent then
+		return overlayFrame
+	end
+	local root = getUiRoot()
+	if not root then return nil end
+
+	local ok, sg = pcall(function()
+		local g = Instance.new("ScreenGui")
+		g.Name = "OasisDisplayPaperOverlay"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = true
+		g.DisplayOrder = 1
+		g.Parent = root
+		return g
+	end)
+	if not ok or not sg then return nil end
+	overlayGui = sg
+
+	local fr = Instance.new("Frame")
+	fr.Name = "ColoredPaperLayer"
+	fr.Size = UDim2.fromScale(1, 1)
+	fr.Position = UDim2.fromScale(0, 0)
+	fr.BorderSizePixel = 0
+	fr.Active = false
+	fr.Selectable = false
+	fr.Parent = sg
+	overlayFrame = fr
+	return fr
+end
+
+local function updateOverlay()
+	if not running or not overlayEnabled then
+		if overlayConn then
+			pcall(function() overlayConn:Disconnect() end)
+			overlayConn = nil
+		end
+		if overlayFrame then
+			pcall(function() overlayFrame.Visible = false end)
+		end
+		return
+	end
+
+	local fr = ensureOverlayFrame()
+	if not fr then return end
+
+	pcall(function()
+		fr.Visible = true
+		fr.BackgroundTransparency = math.clamp(tonumber(overlayTransparency) or 0.78, 0.15, 0.96)
+		fr.BackgroundColor3 = overlayRainbow and getSyncedRainbowColor(0) or overlayColor
+	end)
+
+	if overlayRainbow and not overlayConn then
+		overlayConn = RunService.RenderStepped:Connect(function()
+			if not running or not overlayEnabled or not overlayRainbow then
+				if overlayConn then
+					pcall(function() overlayConn:Disconnect() end)
+					overlayConn = nil
+				end
+				return
+			end
+			if overlayFrame then
+				pcall(function()
+					overlayFrame.BackgroundColor3 = getSyncedRainbowColor(0)
+				end)
+			end
+		end)
+	elseif not overlayRainbow and overlayConn then
+		pcall(function() overlayConn:Disconnect() end)
+		overlayConn = nil
+	end
+end
+
+-- ==================== 5. SOUNDCLOUD API CLIENT ====================
+local SC_BASE_URL = "http://de-bots8.h1cloud.net:25106"
+local SC_API_KEY = "sc_secret_key_change_me_2026"
+
+local scQuery = ""
+local scTrackUrl = ""
+local scSearchLimit = 15
+local scResults = {}
+local scResultLabels = {}
+local scSelectedIndex = 1
+local scVolume = 0.50
+local scSoundObj = nil
+local scTempFiles = {}
+local scPlayRequestId = 0
+
+local scResultsDropdown = nil
+local scStatusLabel = nil
+
+local function urlEncode(str)
+	if not str then return "" end
+	return tostring(str):gsub("([^%w%-_%.~])", function(c)
+		return string.format("%%%02X", string.byte(c))
+	end)
+end
+
+local function buildScUrl(path, queryParams)
+	local cleanPath = tostring(path or "")
+	if string.sub(cleanPath, 1, 4) == "http" then
+		if cleanPath:find("key=", 1, true) then
+			return cleanPath
+		end
+		local sep = cleanPath:find("?", 1, true) and "&" or "?"
+		return cleanPath .. sep .. "key=" .. urlEncode(SC_API_KEY)
+	end
+
+	if string.sub(cleanPath, 1, 1) ~= "/" then
+		cleanPath = "/" .. cleanPath
+	end
+	local parts = {}
+	if queryParams then
+		for k, v in pairs(queryParams) do
+			if v ~= nil and tostring(v) ~= "" then
+				table.insert(parts, tostring(k) .. "=" .. urlEncode(v))
+			end
+		end
+	end
+	table.insert(parts, "key=" .. urlEncode(SC_API_KEY))
+	return SC_BASE_URL .. cleanPath .. "?" .. table.concat(parts, "&")
+end
+
+local function httpRequestRaw(url, extraHeaders)
+	local reqFn = nil
+	pcall(function()
+		if typeof(request) == "function" then
+			reqFn = request
+		elseif syn and typeof(syn.request) == "function" then
+			reqFn = syn.request
+		elseif http and typeof(http.request) == "function" then
+			reqFn = http.request
+		end
+	end)
+
+	local headers = {
+		["X-API-Key"] = SC_API_KEY,
+		["Authorization"] = "Bearer " .. SC_API_KEY
+	}
+	if extraHeaders then
+		for hk, hv in pairs(extraHeaders) do
+			headers[hk] = hv
+		end
+	end
+
+	if reqFn then
+		local ok, res = pcall(function()
+			return reqFn({
+				Url = url,
+				Method = "GET",
+				Headers = headers
+			})
+		end)
+		if ok and res then
+			local status = tonumber(res.StatusCode) or 200
+			local body = res.Body or ""
+			if status >= 200 and status < 300 then
+				return true, body, status
+			end
+			return false, "HTTP " .. tostring(status) .. ": " .. tostring(body), status
+		end
+	end
+
+	local okGet, bodyGet = pcall(function()
+		return game:HttpGet(url)
+	end)
+	if okGet and bodyGet then
+		return true, bodyGet, 200
+	end
+	return false, tostring(bodyGet), 0
+end
+
+local function isValidMp3Bytes(bytes)
+	if type(bytes) ~= "string" or #bytes < 256 then
+		return false
+	end
+	local firstChar = string.sub(bytes, 1, 1)
+	if firstChar == "{" or firstChar == "[" or firstChar == "<" then
+		return false
+	end
+	if string.sub(bytes, 1, 3) == "ID3" then
+		return true
+	end
+	local b1, b2 = string.byte(bytes, 1, 2)
+	if b1 == 0xFF and b2 and b2 >= 0xE0 then
+		return true
+	end
+	return #bytes > 4096
+end
+
+local function cleanupOldTempFiles()
+	if typeof(delfile) ~= "function" then return end
+	for _, fn in ipairs(scTempFiles) do
+		pcall(function()
+			if typeof(isfile) == "function" and isfile(fn) then
+				delfile(fn)
+			end
+		end)
+	end
+	scTempFiles = {}
+end
+
+local function ensureScSound()
+	if scSoundObj and scSoundObj.Parent then
+		return scSoundObj
+	end
+	local parent = workspace:FindFirstChildOfClass("Camera") or workspace
+	local snd = Instance.new("Sound")
+	snd.Name = "OasisSoundCloudPlayer"
+	snd.Looped = false
+	snd.Volume = math.clamp(tonumber(scVolume) or 0.5, 0, 2)
+	snd.Parent = parent
+	scSoundObj = snd
+	return snd
+end
+
+local function stopScAudio()
+	scPlayRequestId = scPlayRequestId + 1
+	if scSoundObj then
+		pcall(function()
+			scSoundObj:Stop()
+			scSoundObj.SoundId = ""
+		end)
+	end
+end
+
+local function destroyScAudio()
+	stopScAudio()
+	cleanupOldTempFiles()
+	if scSoundObj then
+		pcall(function()
+			scSoundObj:Destroy()
+		end)
+		scSoundObj = nil
+	end
+end
+
+local function formatTrackTitleArtist(tr)
+	local title = tostring(tr and tr.title or "Untitled")
+	local artist = tostring(tr and tr.artist or "Unknown")
+	return string.format("%s — %s", title, artist)
+end
+
+local function setScStatus(val)
+	if scStatusLabel then
+		pcall(function() scStatusLabel:SetValue(tostring(val)) end)
+	end
+end
+
+local function rebuildResultLabels()
+	scResultLabels = {}
+	for _, tr in ipairs(scResults) do
+		table.insert(scResultLabels, formatTrackTitleArtist(tr))
+	end
+end
+
+local function applySelectedTrack(index)
+	local tr = scResults[index]
+	if not tr then return end
+	scSelectedIndex = index
+	local chosenUrl = tostring(tr.source_url or tr.url or "")
+	if chosenUrl ~= "" then
+		scTrackUrl = chosenUrl
+	end
+	setScStatus(formatTrackTitleArtist(tr))
+end
+
+local function runScSearch()
+	local q = tostring(scQuery or ""):match("^%s*(.-)%s*$")
+	if q == "" then
+		setScStatus("Enter query")
+		return
+	end
+	setScStatus("Searching...")
+	task.spawn(function()
+		local lim = math.clamp(tonumber(scSearchLimit) or 15, 1, 50)
+		local url = buildScUrl("/api/v1/search", { q = q, limit = lim })
+		local ok, body = httpRequestRaw(url)
+		if not ok then
+			setScStatus("Search error")
+			return
+		end
+		local decoded = nil
+		pcall(function() decoded = HttpService:JSONDecode(body) end)
+		if typeof(decoded) ~= "table" or typeof(decoded.tracks) ~= "table" then
+			setScStatus("Bad JSON")
+			return
+		end
+		scResults = decoded.tracks
+		rebuildResultLabels()
+		scSelectedIndex = 1
+		if scResultsDropdown then
+			pcall(function()
+				scResultsDropdown:Refresh(#scResultLabels > 0 and scResultLabels or { "No results" })
+			end)
+		end
+		if #scResults > 0 then
+			applySelectedTrack(1)
+			notify("SoundCloud", "Found " .. tostring(#scResults) .. " tracks", "Success")
+		else
+			setScStatus("Not found")
+		end
+	end)
+end
+
+local function playScStream()
+	local selectedTrack = scResults[scSelectedIndex]
+	local targetUrl = tostring(scTrackUrl or ""):match("^%s*(.-)%s*$")
+	if targetUrl == "" and selectedTrack then
+		targetUrl = tostring(selectedTrack.source_url or selectedTrack.url or "")
+		scTrackUrl = targetUrl
+	end
+	if targetUrl == "" then
+		setScStatus("No URL")
+		return
+	end
+
+	scPlayRequestId = scPlayRequestId + 1
+	local reqId = scPlayRequestId
+	setScStatus("Loading MP3...")
+
+	task.spawn(function()
+		if scSoundObj then
+			pcall(function()
+				scSoundObj:Stop()
+				scSoundObj.SoundId = ""
+			end)
+		end
+
+		if typeof(writefile) ~= "function" or typeof(getcustomasset) ~= "function" then
+			setScStatus("No file API")
+			return
+		end
+
+		local streamEndpoint
+		if selectedTrack and tostring(selectedTrack.source_url or "") == targetUrl and selectedTrack.stream_url and tostring(selectedTrack.stream_url) ~= "" then
+			streamEndpoint = buildScUrl(tostring(selectedTrack.stream_url), nil)
+		else
+			streamEndpoint = buildScUrl("/api/v1/stream", { url = targetUrl })
+		end
+
+		local okAudio, audioBytes = httpRequestRaw(streamEndpoint)
+		if reqId ~= scPlayRequestId or not running then return end
+
+		if not okAudio or not isValidMp3Bytes(audioBytes) then
+			setScStatus("Invalid MP3")
+			return
+		end
+
+		cleanupOldTempFiles()
+		local uniqueFile = string.format("sc_track_%d_%d.mp3", os.time(), math.random(1000, 9999))
+		local savedOk = pcall(function()
+			writefile(uniqueFile, audioBytes)
+		end)
+		if not savedOk then
+			setScStatus("Write failed")
+			return
+		end
+		table.insert(scTempFiles, uniqueFile)
+
+		local okAsset, assetId = pcall(function()
+			return getcustomasset(uniqueFile)
+		end)
+		if reqId ~= scPlayRequestId or not running then return end
+
+		if not okAsset or not assetId or tostring(assetId) == "" then
+			setScStatus("Asset failed")
+			return
+		end
+
+		local snd = ensureScSound()
+		snd.Volume = math.clamp(tonumber(scVolume) or 0.5, 0, 2)
+		snd.SoundId = tostring(assetId)
+		snd.TimePosition = 0
+		snd:Play()
+
+		local playingLabel = (selectedTrack and tostring(selectedTrack.source_url or "") == targetUrl)
+			and formatTrackTitleArtist(selectedTrack)
+			or targetUrl
+		setScStatus("Playing: " .. playingLabel)
+	end)
+end
+
+-- ==================== 6. WEATHER ====================
+local particleConn = nil
+local particleFrames = {}
+local particleGui = nil
+
+local function stopParticles()
+	if particleConn then
+		pcall(function() particleConn:Disconnect() end)
+		particleConn = nil
+	end
+	for _, f in ipairs(particleFrames) do
+		pcall(function() f:Destroy() end)
+	end
+	particleFrames = {}
+	if particleGui then
+		pcall(function() particleGui:Destroy() end)
+		particleGui = nil
+	end
+end
+
+local function startParticles(kind)
+	stopParticles()
+	local root = getUiRoot()
+	if not root then return end
+
+	local ok, sg = pcall(function()
+		local g = Instance.new("ScreenGui")
+		g.Name = "OasisWeatherParticles"
+		g.ResetOnSpawn = false
+		g.IgnoreGuiInset = true
+		g.DisplayOrder = 25
+		g.Parent = root
+		return g
+	end)
+	if not ok or not sg then return end
+	particleGui = sg
+
+	local count = (kind == "rain") and 70 or 35
+	local items = {}
+	for _ = 1, count do
+		local fr = Instance.new("Frame")
+		if kind == "rain" then
+			fr.Size = UDim2.fromOffset(2, math.random(12, 22))
+			fr.BackgroundColor3 = Color3.fromRGB(165, 205, 255)
+			fr.BackgroundTransparency = 0.25
+		elseif kind == "snow" then
+			local sz = math.random(5, 10)
+			fr.Size = UDim2.fromOffset(sz, sz)
+			fr.BackgroundColor3 = Color3.fromRGB(235, 245, 255)
+			fr.BackgroundTransparency = 0.15
+			Instance.new("UICorner", fr).CornerRadius = UDim.new(1, 0)
+		elseif kind == "sakura" then
+			local sz = math.random(9, 16)
+			fr.Size = UDim2.fromOffset(sz, math.max(6, sz - 3))
+			fr.BackgroundColor3 = Color3.fromRGB(255, math.random(175, 215), math.random(195, 225))
+			fr.BackgroundTransparency = 0.15
+			Instance.new("UICorner", fr).CornerRadius = UDim.new(0.4, 2)
+		else
+			local sz = math.random(9, 16)
+			fr.Size = UDim2.fromOffset(sz, math.max(6, sz - 3))
+			fr.BackgroundColor3 = Color3.fromRGB(math.random(170, 215), math.random(75, 155), math.random(15, 35))
+			fr.BackgroundTransparency = 0.15
+			Instance.new("UICorner", fr).CornerRadius = UDim.new(0.4, 2)
+		end
+
+		fr.Position = UDim2.new(math.random(0, 100) / 100, 0, -math.random(5, 100) / 100, 0)
+		fr.BorderSizePixel = 0
+		fr.Parent = sg
+		table.insert(particleFrames, fr)
+
+		table.insert(items, {
+			obj = fr,
+			x = fr.Position.X.Scale,
+			y = math.random(-200, 0),
+			speed = (kind == "rain") and math.random(340, 520) or math.random(25, 65),
+			phase = math.random(0, 628) / 100
+		})
+	end
+
+	local elapsed = 0
+	particleConn = RunService.RenderStepped:Connect(function(dt)
+		if not running then return end
+		local stepDt = dt or 0.016
+		elapsed = elapsed + stepDt
+		local c = workspace.CurrentCamera
+		local maxY = c and c.ViewportSize.Y or 900
+
+		for _, it in ipairs(items) do
+			pcall(function()
+				it.y = it.y + it.speed * stepDt
+				if it.y > maxY + 30 then
+					it.y = -math.random(10, 120)
+					it.x = math.random(0, 100) / 100
+				end
+				if kind == "rain" then
+					it.x = (it.x - 0.04 * stepDt) % 1
+					it.obj.Rotation = -10
+					it.obj.Position = UDim2.new(math.clamp(it.x, 0, 0.98), 0, 0, it.y)
+				else
+					local sway = math.sin(elapsed * 2 + it.phase) * 0.02
+					it.obj.Position = UDim2.new(math.clamp(it.x + sway, 0, 0.98), 0, 0, it.y)
+					if kind ~= "snow" then
+						it.obj.Rotation = (it.obj.Rotation + 90 * stepDt) % 360
+					end
+				end
+			end)
+		end
+	end)
+end
+
+-- ==================== 7. OASISUI TABS ====================
+
+-- TAB 1: VISUALS
+local VisualsTab = Window:Tab({ Title = "Visuals", Icon = "eye" })
+do
+	local rainbowSyncMod = VisualsTab:Module({
+		Title = "Rainbow Sync",
+		Flag = "RainbowSyncMod",
+		Side = "Left",
+		Callback = function(on)
+			globalRainbowSync = on
+		end,
+	})
+	rainbowSyncMod:Toggle({
+		Title = "Synced Rainbow",
+		Default = true,
+		Flag = "GlobalRainbowSync",
+		Callback = function(on)
+			globalRainbowSync = on
+		end,
+	})
+	rainbowSyncMod:Slider({
+		Title = "Rainbow Speed",
+		Min = 0.05,
+		Max = 1.50,
+		Step = 0.05,
+		Default = 0.25,
+		Flag = "GlobalRainbowSpeed",
+		Callback = function(v)
+			globalRainbowSpeed = tonumber(v) or 0.25
+		end,
+	})
+
+	local stretchMod = VisualsTab:Module({
+		Title = "Screen Stretch",
+		Flag = "ScreenStretch",
+		Side = "Right",
+		Callback = function(on)
+			stretchEnabled = on
+			if not on then restoreFov() end
+		end,
+	})
+	stretchMod:Slider({
+		Title = "Stretch X",
+		Min = 0.50,
+		Max = 1.50,
+		Step = 0.01,
+		Default = 0.80,
+		Flag = "StretchX",
+		Callback = function(v)
+			stretchX = tonumber(v) or 0.80
+		end,
+	})
+	stretchMod:Slider({
+		Title = "Stretch Y",
+		Min = 0.50,
+		Max = 1.50,
+		Step = 0.01,
+		Default = 1.00,
+		Flag = "StretchY",
+		Callback = function(v)
+			stretchY = tonumber(v) or 1.00
+		end,
+	})
+
+	local overlayMod = VisualsTab:Module({
+		Title = "Display Overlay",
+		Flag = "DisplayOverlay",
+		Side = "Right",
+		Callback = function(on)
+			overlayEnabled = on
+			updateOverlay()
+		end,
+	})
+	overlayMod:ColorPicker({
+		Title = "Paper Color",
+		Default = overlayColor,
+		Flag = "OverlayColor",
+		Callback = function(col)
+			overlayColor = col
+			updateOverlay()
+		end,
+	})
+	overlayMod:Toggle({
+		Title = "Rainbow Overlay",
+		Default = false,
+		Flag = "OverlayRainbow",
+		Callback = function(on)
+			overlayRainbow = on
+			updateOverlay()
+		end,
+	})
+	overlayMod:Slider({
+		Title = "Transparency",
+		Min = 0.15,
+		Max = 0.96,
+		Step = 0.01,
+		Default = 0.78,
+		Flag = "OverlayTransparency",
+		Callback = function(v)
+			overlayTransparency = tonumber(v) or 0.78
+			updateOverlay()
+		end,
+	})
+end
+
+-- TAB 2: WINGS
+local WingsTab = Window:Tab({ Title = "Wings", Icon = "feather" })
+do
+	local wingsMod = WingsTab:Module({
+		Title = "Angel Wings",
+		Flag = "AngelWings",
+		Side = "Left",
+		Callback = function(on)
+			wingsEnabled = on
+			refreshWings()
+		end,
+	})
+	wingsMod:Toggle({
+		Title = "Full Wing Color",
+		Default = true,
+		Flag = "WingColorEnabled",
+		Callback = function(on)
+			wingsColorEnabled = on
+			applyWingStyleInstant()
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:ColorPicker({
+		Title = "Wing Color",
+		Default = wingsColor,
+		Flag = "WingColor",
+		Callback = function(col)
+			wingsColor = col
+			wingsColorEnabled = true
+			applyWingStyleInstant()
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Toggle({
+		Title = "Rainbow Wings",
+		Default = false,
+		Flag = "WingRainbow",
+		Callback = function(on)
+			wingsRainbow = on
+			applyWingStyleInstant()
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Slider({
+		Title = "Rainbow Speed",
+		Min = 0.05,
+		Max = 1.50,
+		Step = 0.05,
+		Default = 0.25,
+		Flag = "WingRainbowSpeed",
+		Callback = function(v)
+			globalRainbowSpeed = tonumber(v) or 0.25
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Toggle({
+		Title = "Full Neon",
+		Default = false,
+		Flag = "WingFullNeon",
+		Callback = function(on)
+			wingsGlow = on
+			applyWingStyleInstant()
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Slider({
+		Title = "Wing Size",
+		Min = 1.00,
+		Max = 2.00,
+		Step = 0.05,
+		Default = 1.15,
+		Flag = "WingSize",
+		Callback = function(v)
+			wingsScale = math.clamp(tonumber(v) or 1.15, 1.00, 2.00)
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Slider({
+		Title = "Flap Speed",
+		Min = 1.00,
+		Max = 6.00,
+		Step = 0.05,
+		Default = 1.65,
+		Flag = "WingSpeed",
+		Callback = function(v)
+			wingsSpeed = math.clamp(tonumber(v) or 1.65, 1.00, 6.00)
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+	wingsMod:Slider({
+		Title = "Forward/Back Range",
+		Min = 15,
+		Max = 45,
+		Step = 1,
+		Default = 22,
+		Suffix = "°",
+		Flag = "WingAmp",
+		Callback = function(v)
+			wingsFlapAmp = math.clamp(tonumber(v) or 22, 15, 45)
+		end,
+	}):DependsOn(wingsMod, nil, "Hide")
+end
+
+-- TAB 3: AURAS (RING + COMETS)
+local AurasTab = Window:Tab({ Title = "Auras", Icon = "sparkles" })
+do
+	local ringMod = AurasTab:Module({
+		Title = "Ring",
+		Flag = "RingMod",
+		Side = "Left",
+		Callback = function(on)
+			ringEnabled = on
+			if on then buildRing() else destroyRing() end
+		end,
+	})
+	ringMod:ColorPicker({
+		Title = "Ring Color",
+		Default = ringColor,
+		Flag = "RingColor",
+		Callback = function(col)
+			ringColor = col
+		end,
+	})
+	ringMod:Toggle({
+		Title = "Rainbow Ring",
+		Default = false,
+		Flag = "RingRainbow",
+		Callback = function(on)
+			ringRainbow = on
+		end,
+	})
+	ringMod:Toggle({
+		Title = "Neon Ring",
+		Default = true,
+		Flag = "RingNeon",
+		Callback = function(on)
+			ringNeon = on
+		end,
+	})
+	ringMod:Slider({
+		Title = "Radius",
+		Min = 1.2,
+		Max = 9.0,
+		Step = 0.2,
+		Default = 3.6,
+		Flag = "RingRadius",
+		Callback = function(v)
+			ringRadius = tonumber(v) or 3.6
+		end,
+	})
+	ringMod:Slider({
+		Title = "Thickness",
+		Min = 0.06,
+		Max = 0.80,
+		Step = 0.02,
+		Default = 0.22,
+		Flag = "RingThickness",
+		Callback = function(v)
+			ringThickness = tonumber(v) or 0.22
+		end,
+	})
+	ringMod:Slider({
+		Title = "Spin Speed",
+		Min = 0.5,
+		Max = 8.0,
+		Step = 0.2,
+		Default = 2.4,
+		Flag = "RingSpeed",
+		Callback = function(v)
+			ringSpeed = tonumber(v) or 2.4
+		end,
+	})
+
+	local cometsMod = AurasTab:Module({
+		Title = "Comets",
+		Flag = "CometsMod",
+		Side = "Right",
+		Callback = function(on)
+			cometsEnabled = on
+			if on then buildComets() else destroyComets() end
+		end,
+	})
+	cometsMod:ColorPicker({
+		Title = "Comet Color",
+		Default = cometColor,
+		Flag = "CometColor",
+		Callback = function(col)
+			cometColor = col
+		end,
+	})
+	cometsMod:Toggle({
+		Title = "Rainbow Comets",
+		Default = false,
+		Flag = "CometRainbow",
+		Callback = function(on)
+			cometRainbow = on
+		end,
+	})
+	cometsMod:Toggle({
+		Title = "Neon Comets",
+		Default = true,
+		Flag = "CometNeon",
+		Callback = function(on)
+			cometNeon = on
+		end,
+	})
+	cometsMod:Slider({
+		Title = "Count",
+		Min = 1,
+		Max = 8,
+		Step = 1,
+		Default = 3,
+		Flag = "CometCount",
+		Callback = function(v)
+			cometCount = tonumber(v) or 3
+			if cometsEnabled then buildComets() end
+		end,
+	})
+	cometsMod:Slider({
+		Title = "Comet Size",
+		Min = 0.15,
+		Max = 1.20,
+		Step = 0.05,
+		Default = 0.42,
+		Flag = "CometSize",
+		Callback = function(v)
+			cometSize = tonumber(v) or 0.42
+		end,
+	})
+	cometsMod:Slider({
+		Title = "Orbit Radius",
+		Min = 1.5,
+		Max = 10.0,
+		Step = 0.2,
+		Default = 4.4,
+		Flag = "CometRadius",
+		Callback = function(v)
+			cometRadius = tonumber(v) or 4.4
+		end,
+	})
+	cometsMod:Slider({
+		Title = "Speed",
+		Min = 0.5,
+		Max = 8.0,
+		Step = 0.2,
+		Default = 3.2,
+		Flag = "CometSpeed",
+		Callback = function(v)
+			cometSpeed = tonumber(v) or 3.2
+		end,
+	})
+	cometsMod:Slider({
+		Title = "Tail Lifetime",
+		Min = 0.15,
+		Max = 2.0,
+		Step = 0.05,
+		Default = 0.55,
+		Flag = "CometTailLifetime",
+		Callback = function(v)
+			cometTailLifetime = tonumber(v) or 0.55
+		end,
+	})
+end
+
+-- TAB 4: TRAIL
+local TrailTab = Window:Tab({ Title = "Trail", Icon = "wind" })
+do
+	local trailMod = TrailTab:Module({
+		Title = "Character Trail",
+		Flag = "TrailMod",
+		Side = "Left",
+		Callback = function(on)
+			trailEnabled = on
+			if on then buildTrail() else destroyTrail() end
+		end,
+	})
+	trailMod:Dropdown({
+		Title = "Trail Mode",
+		Values = { "Follow", "Ground", "Spine", "Feet Dual", "Hands Dual" },
+		Default = "Follow",
+		Flag = "TrailMode",
+		Callback = function(val)
+			trailMode = tostring(val or "Follow")
+			if trailEnabled then buildTrail() end
+		end,
+	})
+	trailMod:ColorPicker({
+		Title = "Trail Color",
+		Default = trailColor,
+		Flag = "TrailColor",
+		Callback = function(col)
+			trailColor = col
+		end,
+	})
+	trailMod:Toggle({
+		Title = "Rainbow Trail",
+		Default = false,
+		Flag = "TrailRainbow",
+		Callback = function(on)
+			trailRainbow = on
+		end,
+	})
+	trailMod:Toggle({
+		Title = "Neon Glow",
+		Default = true,
+		Flag = "TrailNeon",
+		Callback = function(on)
+			trailNeon = on
+		end,
+	})
+	trailMod:Toggle({
+		Title = "Taper Tail",
+		Default = true,
+		Flag = "TrailTaper",
+		Callback = function(on)
+			trailTaper = on
+		end,
+	})
+	trailMod:Slider({
+		Title = "Lifetime",
+		Min = 0.1,
+		Max = 4.0,
+		Step = 0.05,
+		Default = 0.85,
+		Flag = "TrailLifetime",
+		Callback = function(v)
+			trailLifetime = tonumber(v) or 0.85
+		end,
+	})
+	trailMod:Slider({
+		Title = "Width",
+		Min = 0.1,
+		Max = 5.0,
+		Step = 0.1,
+		Default = 1.20,
+		Flag = "TrailWidth",
+		Callback = function(v)
+			trailWidth = tonumber(v) or 1.20
+		end,
+	})
+	trailMod:Slider({
+		Title = "Transparency",
+		Min = 0.0,
+		Max = 0.95,
+		Step = 0.05,
+		Default = 0.10,
+		Flag = "TrailTransparency",
+		Callback = function(v)
+			trailTransparency = tonumber(v) or 0.10
+		end,
+	})
+end
+
+-- TAB 5: SPINBOT
+local SpinTab = Window:Tab({ Title = "Spinbot", Icon = "refresh-cw" })
+do
+	local spinMod = SpinTab:Module({
+		Title = "Spinbot",
+		Flag = "SpinbotMod",
+		Side = "Left",
+		Callback = function(on)
+			spinEnabled = on
+			if on then startSpinbot() else stopSpinbot() end
+		end,
+	})
+	spinMod:Dropdown({
+		Title = "Spin Mode",
+		Values = { "Horizontal", "Full 3D", "Jitter" },
+		Default = "Horizontal",
+		Flag = "SpinMode",
+		Callback = function(val)
+			spinMode = tostring(val or "Horizontal")
+		end,
+	})
+	spinMod:Slider({
+		Title = "Spin Speed",
+		Min = 1,
+		Max = 120,
+		Step = 1,
+		Default = 35,
+		Flag = "SpinSpeed",
+		Callback = function(v)
+			spinSpeed = tonumber(v) or 35
+		end,
+	})
+end
+
+-- TAB 6: FREECAM
+local FreecamTab = Window:Tab({ Title = "Freecam", Icon = "video" })
+do
+	local freecamMod = FreecamTab:Module({
+		Title = "Freecam",
+		Flag = "FreecamMod",
+		Side = "Left",
+		Callback = function(on)
+			freecamEnabled = on
+			if on then startFreecam() else stopFreecam() end
+		end,
+	})
+	freecamMod:Keybind({
+		Title = "Toggle Key",
+		Default = Enum.KeyCode.F,
+		Flag = "FreecamKeybind",
+		Callback = function(key)
+			if typeof(key) == "EnumItem" then
+				freecamKey = key
+			end
+		end,
+	})
+	freecamMod:Slider({
+		Title = "Move Speed",
+		Min = 5,
+		Max = 250,
+		Step = 5,
+		Default = 48,
+		Flag = "FreecamSpeed",
+		Callback = function(v)
+			freecamSpeed = tonumber(v) or 48
+		end,
+	})
+	freecamMod:Slider({
+		Title = "Sensitivity",
+		Min = 0.05,
+		Max = 1.50,
+		Step = 0.05,
+		Default = 0.25,
+		Flag = "FreecamSens",
+		Callback = function(v)
+			freecamSens = tonumber(v) or 0.25
+		end,
+	})
+	freecamMod:Slider({
+		Title = "Smoothness",
+		Min = 0.01,
+		Max = 0.90,
+		Step = 0.02,
+		Default = 0.18,
+		Flag = "FreecamSmooth",
+		Callback = function(v)
+			freecamSmooth = tonumber(v) or 0.18
+		end,
+	})
+	freecamMod:Slider({
+		Title = "Camera FOV",
+		Min = 30,
+		Max = 120,
+		Step = 1,
+		Default = 70,
+		Flag = "FreecamFov",
+		Callback = function(v)
+			freecamFov = tonumber(v) or 70
+		end,
+	})
+end
+
+-- TAB 7: BUNNY HOP
+local BhopTab = Window:Tab({ Title = "Bunny Hop", Icon = "zap" })
+do
+	local bhopMod = BhopTab:Module({
+		Title = "Bunny Hop",
+		Flag = "BhopToggle",
+		Side = "Left",
+		Callback = function(state)
+			getgenv().bhop = state
+			if state then
+				startBhop()
+			else
+				stopBhop()
+			end
+		end,
+	})
+	bhopMod:Toggle({
+		Title = "Smooth Strafe",
+		Default = true,
+		Flag = "BhopAutoStrafeToggle",
+		Callback = function(state)
+			getgenv().bhop_autostrafe = state
+		end,
+	})
+	bhopMod:Slider({
+		Title = "Speed Gain",
+		Min = 0,
+		Max = 30,
+		Step = 1,
+		Default = 4,
+		Flag = "BhopGainSlider",
+		Callback = function(value)
+			getgenv().bhop_gain = tonumber(value) or 4
+		end,
+	})
+	bhopMod:Slider({
+		Title = "Max Speed",
+		Min = 20,
+		Max = 300,
+		Step = 5,
+		Default = 90,
+		Flag = "BhopMaxSpeedSlider",
+		Callback = function(value)
+			getgenv().bhop_maxspeed = tonumber(value) or 90
+		end,
+	})
+end
+
+-- TAB 8: WORLD & WEATHER
+local WorldTab = Window:Tab({ Title = "World & Weather", Icon = "cloud-rain" })
+do
+	local skyMod = WorldTab:Module({
+		Title = "Skybox",
+		Flag = "SkyboxMod",
+		Side = "Left",
+		Callback = function(on)
+			skyEnabled = on
+			applySkybox()
+		end,
+	})
+	skyMod:Dropdown({
+		Title = "Sky Style",
+		Values = { "Night", "Purple", "Sunset", "Space" },
+		Default = "Night",
+		Flag = "SkyPreset",
+		Callback = function(val)
+			skyPreset = tostring(val or "Night")
+			applySkybox()
+		end,
+	})
+	skyMod:ColorPicker({
+		Title = "Sky Tint",
+		Default = skyTintColor,
+		Flag = "SkyTint",
+		Callback = function(col)
+			skyTintColor = col
+			applySkybox()
+		end,
+	})
+	skyMod:Toggle({
+		Title = "Rainbow Sky",
+		Default = false,
+		Flag = "SkyRainbow",
+		Callback = function(on)
+			skyRainbow = on
+			applySkybox()
+		end,
+	})
+	skyMod:Slider({
+		Title = "Rainbow Speed",
+		Min = 0.05,
+		Max = 1.50,
+		Step = 0.05,
+		Default = 0.25,
+		Flag = "SkyRainbowSpeed",
+		Callback = function(v)
+			globalRainbowSpeed = tonumber(v) or 0.25
+		end,
+	})
+	skyMod:Toggle({
+		Title = "Show Stars / Moon",
+		Default = true,
+		Flag = "SkyStars",
+		Callback = function(on)
+			skyShowStars = on
+			applySkybox()
+		end,
+	})
+
+	local weatherSec = WorldTab:Section({ Title = "Weather Effects", Icon = "cloud-rain", Side = "Right" })
+	weatherSec:Buttons({
+		{ Title = "Snow", Icon = "snowflake", Callback = function() startParticles("snow") end },
+		{ Title = "Rain", Icon = "cloud-rain", Callback = function() startParticles("rain") end },
+	})
+	weatherSec:Buttons({
+		{ Title = "Sakura", Icon = "flower-2", Callback = function() startParticles("sakura") end },
+		{ Title = "Leaves", Icon = "leaf", Callback = function() startParticles("leaves") end },
+	})
+	weatherSec:Button({
+		Title = "Off",
+		Icon = "x",
+		Style = "Ghost",
+		Callback = function() stopParticles() end,
+	})
+end
+
+-- TAB 9: SOUNDCLOUD
+local SoundCloudTab = Window:Tab({ Title = "SoundCloud", Icon = "music" })
+do
+	local searchSec = SoundCloudTab:Section({ Title = "Search", Icon = "search", Side = "Left" })
+	searchSec:Input({
+		Title = "Query",
+		Placeholder = "Track or artist...",
+		Finished = false,
+		Callback = function(val)
+			scQuery = tostring(val or "")
+		end,
+	})
+	searchSec:Slider({
+		Title = "Limit",
+		Min = 1,
+		Max = 50,
+		Step = 1,
+		Default = 15,
+		Callback = function(val)
+			scSearchLimit = math.clamp(tonumber(val) or 15, 1, 50)
+		end,
+	})
+	searchSec:Button({
+		Title = "Search Tracks",
+		Icon = "search",
+		Style = "Primary",
+		Callback = runScSearch,
+	})
+	scResultsDropdown = searchSec:Dropdown({
+		Title = "Track (Title — Artist)",
+		Values = { "No results" },
+		Search = true,
+		Callback = function(val)
+			local chosen = tostring(val or "")
+			for idx, label in ipairs(scResultLabels) do
+				if label == chosen then
+					applySelectedTrack(idx)
+					break
+				end
+			end
+		end,
+	})
+
+	local playerSec = SoundCloudTab:Section({ Title = "Player", Icon = "disc-3", Side = "Right" })
+	playerSec:Input({
+		Title = "Track URL",
+		Placeholder = "https://soundcloud.com/...",
+		Finished = false,
+		Callback = function(val)
+			scTrackUrl = tostring(val or "")
+		end,
+	})
+	playerSec:Slider({
+		Title = "Volume",
+		Min = 0,
+		Max = 1.5,
+		Step = 0.05,
+		Default = 0.5,
+		Callback = function(val)
+			scVolume = math.clamp(tonumber(val) or 0.5, 0, 1.5)
+			if scSoundObj then
+				pcall(function() scSoundObj.Volume = scVolume end)
+			end
+		end,
+	})
+	playerSec:Buttons({
+		{ Title = "Play", Icon = "play", Style = "Primary", Callback = playScStream },
+		{ Title = "Stop", Icon = "square", Style = "Ghost", Callback = function()
+			stopScAudio()
+			setScStatus("Stopped")
+		end },
+	})
+	scStatusLabel = playerSec:Label({ Text = "Status", Value = "Idle" })
+end
+
+-- Hotkey listener for Freecam
+local inputConn = UserInputService.InputBegan:Connect(function(input, gp)
+	if not running or gp then return end
+	if input.KeyCode == freecamKey then
+		freecamEnabled = not freecamEnabled
+		if freecamEnabled then
+			startFreecam()
+			notify("Freecam", "Enabled (Hold RMB to look, WASD+EQ to move)", "Info")
+		else
+			stopFreecam()
+			notify("Freecam", "Disabled", "Info")
+		end
+	end
 end)
 
-local Settings = window:Tab({
-    Title = "Settings",
-    Icon = "settings",
-    Locked = false,
-})
-local themeNames = {}
-for name in pairs(wind.Themes) do
-    table.insert(themeNames, name)
-end
-table.sort(themeNames)
-Settings:Dropdown({
-    Title = "Themes",
-    Desc = "Select a theme",
-    Flag = "SelectedTheme",
-    Values = themeNames,
-    Value = "Dark",
-    Callback = function(option)
-        wind:SetTheme(option)
-    end
-})
-Settings:Keybind({
-    Title = "Keybind",
-    Desc = "Keybind to open ui",
-    Value = "LeftControl",
-    Flag = "KeybindOpenWindow",
-    Callback = function(v)
-        window:SetToggleKey(Enum.KeyCode[v])
-    end
-})
-Settings:Space()
-local ConfigManager = window.ConfigManager
-local CurrentConfigName = "default"
-local ConfigNameInput = Settings:Input({
-    Title = "Config Name",
-    Value = CurrentConfigName,
-    Callback = function(value)
-        CurrentConfigName = value
-    end
-})
-local ConfigDropdown = Settings:Dropdown({
-    Title = "All Configs",
-    Values = ConfigManager:AllConfigs(),
-    Callback = function(value)
-        CurrentConfigName = value
-        ConfigNameInput:Set(value)
-    end
-})
-Settings:Button({
-    Title = "Save Config",
-    Callback = function()
-        local config = ConfigManager:CreateConfig(CurrentConfigName)
-        if config:Save() then
-            ConfigDropdown:Refresh(ConfigManager:AllConfigs())
-        end
-    end
-})
-Settings:Button({
-    Title = "Load Config",
-    Callback = function()
-        local config = ConfigManager:CreateConfig(CurrentConfigName)
-        if config:Load() then
-        end
-    end
-})
-Settings:Button({
-    Title = "Delete Config",
-    Callback = function()
-        local config = ConfigManager:CreateConfig(CurrentConfigName)
-        config:Delete()
-        ConfigDropdown:Refresh(ConfigManager:AllConfigs())
-    end
-})
-wind:Notify({
-    Title = "Welcome to SelikHub MVSD",
-    Duration = 15,
-    Icon = "rbxassetid://139687752061139",
-})
+OasisUI:OnUnload(function()
+	running = false
+	wingsEnabled = false
+	ringEnabled = false
+	cometsEnabled = false
+	trailEnabled = false
+	spinEnabled = false
+	freecamEnabled = false
+	getgenv().bhop = false
+	stretchEnabled = false
+	skyEnabled = false
+	overlayEnabled = false
+
+	restoreFov()
+	destroyWings()
+	destroyRing()
+	destroyComets()
+	destroyTrail()
+	stopSpinbot()
+	stopFreecam()
+	stopBhop()
+	restoreSkybox()
+	destroyOverlay()
+	destroyScAudio()
+
+	if charAddedConn then
+		pcall(function() charAddedConn:Disconnect() end)
+		charAddedConn = nil
+	end
+	if inputConn then
+		pcall(function() inputConn:Disconnect() end)
+		inputConn = nil
+	end
+	pcall(function() RunService:UnbindFromRenderStep("OasisScreenStretch") end)
+	pcall(function() RunService:UnbindFromRenderStep("OasisGlobalRainbowSync") end)
+	stopParticles()
+end)
+
+notify("Aziryx visuals", "Loaded. Press RightControl to toggle.", "Success")
